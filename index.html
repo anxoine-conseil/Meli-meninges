@@ -2455,7 +2455,7 @@ function withHeart(html, d) {
 }
 function favDrawerHtml() {
   const n = favList().length;
-  const sub = n ? (n > 1 ? n + ' jeux, retrouvés en un geste' : '1 jeu, retrouvé en un geste') : 'Touchez le cœur d’un jeu pour l’ajouter ici';
+  const sub = n ? (n > 1 ? n + ' jeux, retrouvés en un geste' : '1 jeu, retrouvé en un geste') : 'Pour retrouver très vite vos jeux, touchez leur cœur ♡ : ils se rangent ici';
   return `<button type="button" class="tiroir favD" data-i="fav"><img class="tIc" src="cabinet/ic/fav.png" alt=""><span class="tTx"><b>Mes jeux préférés</b><small>${sub}</small></span><span class="tEnd"><span class="tGo">${CHEV}</span></span></button>`;
 }
 function openCatalogueGame(k) {
