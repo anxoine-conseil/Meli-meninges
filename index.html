@@ -1189,6 +1189,7 @@ html:not(.catalogue-open) .mmPub{display:none}
   <section id="meca" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Monsieur Méninge le mécano</h2><p class="soft" style="margin:0 0 10px">Remettez chaque pièce à sa place et découvrez comment l’objet est fabriqué.</p><iframe id="mecaFrame" title="Monsieur Méninge le mécano" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
   <section id="cel" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Qui est où ?</h2><p class="soft" style="margin:0 0 10px">Un monument, un personnage, un événement… Placez chaque carte dans le bon département.</p><iframe id="celFrame" title="Qui est où ?" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
   <section id="dam" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Jeu de dames</h2><p class="soft" style="margin:0 0 10px">Contre l'ordinateur ou avec un ami : touchez un pion, puis la case où il doit aller. Les pions pris s'en vont tout seuls.</p><iframe id="damFrame" title="Jeu de dames" style="width:100%;height:820px;border:0;display:block;background:transparent"></iframe></div></section>
+  <section id="ech" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Les échecs</h2><p class="soft" style="margin:0 0 10px">Contre Monsieur Méninge ou avec un ami : touchez une pièce, les cases où elle peut aller s’affichent, puis touchez la case choisie.</p><iframe id="echFrame" title="Les échecs" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
   <section id="loto" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Le Grand Loto</h2><iframe id="lotoFrame" title="Le Grand Loto" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
   <section id="bat" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">La Bataille navale</h2><iframe id="batFrame" title="La Bataille navale" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
   <section id="pen" class="view hidden"><div class="card"><button class="ghost backHub" data-hub>← Retour à tous les jeux</button><h2 class="huge"><img class="mmIco" src="logo/mm-96.png" alt="">Le Pendu</h2><iframe id="penFrame" title="Le Pendu" style="width:100%;height:900px;border:0;display:block;background:transparent"></iframe></div></section>
@@ -2275,7 +2276,7 @@ const piecesFor = th => isRec(th) ? recAt(S.round).need : isText(th) ? PAP.frags
 const medal = i => `<span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span>`;
 const pts = n => `${n} point${n > 1 ? 's' : ''}`;
 // Confort de jeu : une fois le jeu choisi, c'est lui qui prend la place.
-const GAME_VIEWS = ['sdk', 'tq', 'dom', 'dep', 'cel', 'dam', 'fle', 'obj', 'ani', 'meca', 'form', 'loto', 'bat', 'pen', 'reu', 'cav', 'mel', 'bri'];
+const GAME_VIEWS = ['sdk', 'tq', 'dom', 'dep', 'cel', 'dam', 'ech', 'fle', 'obj', 'ani', 'meca', 'form', 'loto', 'bat', 'pen', 'reu', 'cav', 'mel', 'bri'];
 function enhanceGame(v) {
   const sec = $(v);
   if (!sec || !GAME_VIEWS.includes(v) || sec.dataset.enh) return;
@@ -2309,7 +2310,7 @@ function show(v) {
   document.documentElement.classList.toggle('catalogue-open', atCatalogue);
   document.querySelector('meta[name="theme-color"]').content = atCatalogue ? '#f7eedc' : '#16233F';
   if (atCatalogue) mmHide();
-  ['hub', 'home', 'game', 'final', 'cat', 'sdk', 'tq', 'dom', 'dep', 'cel', 'dam', 'fle', 'obj', 'ani', 'meca', 'form', 'loto', 'bat', 'pen', 'reu', 'cav', 'mel', 'bri'].forEach(s => $(s).classList.toggle('hidden', s !== v));
+  ['hub', 'home', 'game', 'final', 'cat', 'sdk', 'tq', 'dom', 'dep', 'cel', 'dam', 'ech', 'fle', 'obj', 'ani', 'meca', 'form', 'loto', 'bat', 'pen', 'reu', 'cav', 'mel', 'bri'].forEach(s => $(s).classList.toggle('hidden', s !== v));
   mountGame(v);
   document.documentElement.classList.toggle('game-open', GAME_VIEWS.includes(v));
   enhanceGame(v);
@@ -2326,7 +2327,7 @@ function mountGame(v) {
   if (v === 'sdk') mounted.sdk = Games.mountSudoku($('sdkBox'), snd);
   if (v === 'tq') mounted.tq = Games.mountTaquin($('tqBox'), IMAGES, snd);
   if (v === 'dom') mounted.dom = Games.mountDomino($('domBox'), snd);
-  const frames = { dep: ['depFrame', 'departements.html'], cel: ['celFrame', 'celebres.html'], dam: ['damFrame', 'dames.html'], fle: ['fleFrame', 'fleurs.html'], obj: ['objFrame', 'objets.html'], ani: ['aniFrame', 'animaux.html'], meca: ['mecaFrame', 'mecano.html'], form: ['formFrame', 'formes.html'], loto: ['lotoFrame', 'loto.html'], bat: ['batFrame', 'bataille.html'], pen: ['penFrame', 'pendu.html'], reu: ['reuFrame', 'reussites.html'], cav: ['cavFrame', 'cave.html'], mel: ['melFrame', 'motsmeles.html'], bri: ['briFrame', 'briques.html'] };
+  const frames = { dep: ['depFrame', 'departements.html'], cel: ['celFrame', 'celebres.html'], dam: ['damFrame', 'dames.html'], ech: ['echFrame', 'echecs.html'], fle: ['fleFrame', 'fleurs.html'], obj: ['objFrame', 'objets.html'], ani: ['aniFrame', 'animaux.html'], meca: ['mecaFrame', 'mecano.html'], form: ['formFrame', 'formes.html'], loto: ['lotoFrame', 'loto.html'], bat: ['batFrame', 'bataille.html'], pen: ['penFrame', 'pendu.html'], reu: ['reuFrame', 'reussites.html'], cav: ['cavFrame', 'cave.html'], mel: ['melFrame', 'motsmeles.html'], bri: ['briFrame', 'briques.html'] };
   if (frames[v]) {
     const f = $(frames[v][0]); mounted[v] = true;
     f.addEventListener('load', () => {
@@ -2373,6 +2374,7 @@ const HUB = [
   { k: 'dep', name: 'Les départements', desc: 'Retrouvez tous les voisins d’un département', img: 'vignettes/dep.jpg' },
   { k: 'cel', name: 'Qui est où ?', desc: 'Monuments, célébrités et histoire : placez chaque carte dans son département', img: 'vignettes/qui-est-ou.jpg' },
   { k: 'dam', name: 'Jeu de dames', desc: 'Contre Monsieur Méninge ou avec un ami, sur un damier de 10 × 10 ou de 8 × 8', img: 'vignettes/dames.jpg' },
+  { k: 'ech', name: 'Les échecs', desc: 'Contre Monsieur Méninge, du niveau débutant au niveau fort, ou à deux sur le même écran', img: 'vignettes/echecs.jpg' },
   { k: 'bat', name: 'La Bataille navale de l’amiral Méninge', desc: 'Contre l’ordinateur ou à deux sur le même écran : coulez la flotte adverse', img: 'vignettes/bataille.jpg' },
   { k: 'pen', name: 'Le Pendu de Monsieur Méninge', desc: 'Questions de culture générale de 1 à 4 joueurs : une erreur, un morceau de potence', img: 'vignettes/pendu.jpg' },
   { k: 'reu', name: 'Les Réussites de Monsieur Méninge', desc: 'Quatre jeux de cartes pour jouer seul, du plus simple au plus réfléchi', img: 'vignettes/reussites.jpg' },
@@ -2396,12 +2398,13 @@ const CABINET = [
     { img: 'tq', t: 'Taquin', s: 'Faire glisser les carrés', g: 'tq', x: 29 },
     { img: 'form', t: 'Le maçon malin', s: 'Bâtir un mur, bloc par bloc', g: 'form', x: 29 } ] },
   { img: 'meca', t: 'Mécano 3D', s: 'Vélo, voiture, cafetière', g: 'meca', x: 29 },
-  { id: 'societe', img: 'societe', t: 'Jeux de société', s: 'Cartes, dominos, dames, loto…', x: 34, kids: [
+  { id: 'societe', img: 'societe', t: 'Jeux de société', s: 'Cartes, dames, échecs, loto…', x: 34, kids: [
     { img: 'belote', t: 'Belote', s: 'À quatre, avec un partenaire', href: 'belote.html', x: 29 },
     { img: 'tarot', t: 'Tarot', s: 'À quatre, garde et chien', href: 'tarot.html', x: 29 },
     { img: 'reu', t: 'Les Réussites', s: 'Jeux de cartes pour jouer seul', g: 'reu', x: 29 },
     { img: 'dom', t: 'Dominos', s: 'Les mêmes points côte à côte', g: 'dom', x: 29 },
     { img: 'dam', t: 'Jeu de dames', s: 'Contre Monsieur Méninge ou à deux', g: 'dam', x: 29 },
+    { img: 'ech', t: 'Les échecs', s: 'Quatre niveaux, ou à deux', g: 'ech', x: 29 },
     { img: 'bat', t: 'Bataille navale', s: 'Couler la flotte adverse', g: 'bat', x: 29 },
     { img: 'pen', t: 'Le Pendu', s: 'Culture générale, de 1 à 4 joueurs', g: 'pen', x: 30 },
     { img: 'loto', t: 'Le Grand Loto', s: 'De 2 à 30 joueurs, chacun son téléphone', g: 'loto', x: 29 } ] },
@@ -2436,8 +2439,8 @@ function whenPlayed(k) {
 }
 function memo(k) {   // ce que le jeu a gardé en mémoire : partie interrompue, record ou score
   const sign = n => (n > 0 ? '+' : '') + n;
-  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie' }[k];
-  if (enCours) { const r = readLS(enCours, null); if (r) return k === 'bri' && r.score != null ? `Partie en cours (${r.score} points) : elle vous attend` : (k === 'tarot.html' || k === 'belote.html' ? 'Donne en cours : elle vous attend' : 'Grille en cours : elle vous attend'); }
+  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie', ech: 'mm-echecs-partie' }[k];
+  if (enCours) { const r = readLS(enCours, null); if (r) return k === 'bri' && r.score != null ? `Partie en cours (${r.score} points) : elle vous attend` : (k === 'tarot.html' || k === 'belote.html' ? 'Donne en cours : elle vous attend' : k === 'ech' ? 'Partie en cours : elle vous attend' : 'Grille en cours : elle vous attend'); }
   if (k === 'tarot.html') { const t = readLS('mm-tarot', null); if (t && t.history && t.history.length) return `Votre total : ${sign(t.totals[0])}`; }
   if (k === 'belote.html') { const t = readLS('mm-belote', null); if (t && t.history && t.history.length) return `Partie : Nous ${t.totals[0]} · Eux ${t.totals[1]}`; }
   if (k === 'bri') { const b = +readLS('mm-briques-best', 0); if (b) return `Record : ${b} points`; }
