@@ -967,12 +967,15 @@ html.game-open .tabs { gap:8px !important; }
 html.game-open .backHub { display:none !important; }
 html.game-open h2.huge { font-size:clamp(22px,5.5vw,30px) !important; margin:0 0 8px !important; }
 @media (max-width:700px) { html.game-open .view > .card { padding:12px 10px !important; border-radius:18px !important; } }
-.gFolds { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; text-align:left; }
-.gFold { flex:0 1 auto; }
+#sndBtn, #mmBtn { display:none !important; }   /* épuré : plus de boutons Son et Personnage */
+.gFolds { display:flex; flex-wrap:nowrap; gap:6px; margin:0 0 10px; text-align:left; }
+.gFolds:has(.gFold[open]) { flex-wrap:wrap; }
+.gFold { flex:0 1 auto; min-width:0; }
 .gFold[open] { flex:1 1 100%; }
-.gFold > summary { list-style:none; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:6px 14px; border-radius:12px; cursor:pointer; font-weight:800; font-size:15px; background:color-mix(in srgb, currentColor 10%, transparent); border:1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.gFold > summary { list-style:none; display:inline-flex; align-items:center; gap:6px; min-height:42px; padding:4px 12px; white-space:nowrap; border-radius:12px; cursor:pointer; font-weight:800; font-size:15px; background:color-mix(in srgb, currentColor 10%, transparent); border:1px solid color-mix(in srgb, currentColor 28%, transparent); }
 .gFold > summary::-webkit-details-marker { display:none; }
-.gFold > summary small { font-weight:600; opacity:.75; font-size:13px; }
+.gFold > summary small { font-weight:600; opacity:.75; font-size:13px; overflow:hidden; text-overflow:ellipsis; max-width:9em; }
+@media (max-width:420px) { .gFold > summary { font-size:14px; padding:4px 10px; } .gFold > summary small { display:none; } }
 .gFold[open] > summary { margin-bottom:10px; }
 .gFoldIn > .gTop { margin-bottom:6px; }
 .gFoldIn > p { margin:0 !important; }
@@ -2302,7 +2305,10 @@ function enhanceGame(v) {
   }
   // Règles du jeu : un bouton « Comment jouer ? »
   const rule = sec.querySelector('.gRule') || (() => { const p = row.nextElementSibling; return p && p.matches('p.soft') ? p : null; })();
-  if (rule) row.appendChild(fold('gHow', '❓ Comment jouer ?', [rule]));
+  // Ces jeux ont déjà leur propre bouton « Comment jouer ? » : on n’en met pas un deuxième
+  const ownRules = ['dam', 'ech', 'loto', 'bat', 'pen', 'reu', 'cav'].includes(v);
+  if (rule && ownRules && !rule.matches('.gRule')) rule.remove();
+  else if (rule) row.appendChild(fold('gHow', '❓ Comment jouer ?', [rule]));
   if (!row.children.length) row.remove();
 }
 function show(v) {
