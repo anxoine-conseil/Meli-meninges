@@ -493,14 +493,18 @@ const nm = id => pieces.find(p => p.id === id)?.name || id;
 function refreshWait() { $('tray').querySelectorAll('.pc').forEach(b => { const pc = pieces.find(p => p.id === b.dataset.id); b.classList.toggle('wait', !!pc && !pieces.some(s => s.eq === pc.eq && !placed.has(s.id) && ready(s))); }); }
 function tryPlace(id, x, y) {
   const pc = pieces.find(p => p.id === id); if (!pc) return false;
-  const b = svg.getBoundingClientRect(); if (x < b.left || x > b.right || y < b.top || y > b.bottom) return false;
+  const b = svg.getBoundingClientRect(), G = 40;   // un doigt posé juste au bord du dessin compte encore
+  if (x < b.left - G || x > b.right + G || y < b.top - G || y > b.bottom + G) return false;
+  x = Math.min(b.right - 1, Math.max(b.left + 1, x)); y = Math.min(b.bottom - 1, Math.max(b.top + 1, y));
   const pt = toSvg(x, y);
   // la pièce peut aller dans n'importe quel emplacement libre « équivalent » (deux pédales, deux valves…)
   const slots = pieces.filter(p => p.eq === pc.eq && !placed.has(p.id));
   let best = null, bd = 1e9;
-  const M = 28; // marge autour de chaque morceau de la pièce
+  // marge autour de chaque morceau : au moins ~26 pixels à l’écran, pour que les petites pièces (plaques, feux…) se posent facilement sur téléphone
+  const k = (+OBJ[OK].vb.split(' ')[2]) / b.width;
+  const M = Math.max(28, 26 * k), R = Math.max(45, 34 * k);
   for (const s of slots) {
-    let d = Math.hypot(pt.x - s.c[0], pt.y - s.c[1]); if (d > Math.max(45, Math.min(s.box[2], s.box[3]) * .45)) d = 1e9;
+    let d = Math.hypot(pt.x - s.c[0], pt.y - s.c[1]); if (d > Math.max(R, Math.min(s.box[2], s.box[3]) * .45)) d = 1e9;
     for (const r of s.rects) { if (r[2] < 1 && r[3] < 1) continue; const dx = Math.max(r[0] - pt.x, 0, pt.x - r[0] - r[2]), dy = Math.max(r[1] - pt.y, 0, pt.y - r[1] - r[3]); if (dx < M && dy < M) d = Math.min(d, Math.hypot(dx, dy) + 1); }
     if (d < 1e9 && ready(s)) d -= 0.001; if (d < bd || (d < 1e9 && best && !ready(best) && ready(s))) { bd = d; best = s; }
   }
@@ -551,7 +555,7 @@ function highlight(id, on) { showCloseup(on ? id : sel); svg.querySelectorAll(`g
 $('tray').addEventListener('pointerdown', e => {
   const b = e.target.closest('.pc'); if (!b) return; e.preventDefault();
   try { b.setPointerCapture(e.pointerId); } catch (_) {}
-  drag = { id: b.dataset.id, x: e.clientX, y: e.clientY, moved: false, b };
+  drag = { id: b.dataset.id, x: e.clientX, y: e.clientY, moved: false, b, off: e.pointerType === 'mouse' ? 0 : 56 };   // au doigt, la pièce s’affiche au-dessus pour qu’on voie où on la pose
 });
 document.addEventListener('pointermove', e => {
   if (!drag) return;
@@ -560,11 +564,11 @@ document.addEventListener('pointermove', e => {
     drag.el = document.createElement('div'); drag.el.className = 'fly'; drag.el.innerHTML = pieceImage(pc); document.body.appendChild(drag.el);
     highlight(drag.id, true);
   }
-  if (drag.el) { drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px'; }
+  if (drag.el) { drag.el.style.left = e.clientX + 'px'; drag.el.style.top = (e.clientY - drag.off) + 'px'; }
 });
 document.addEventListener('pointerup', e => {
   if (!drag) return; const d = drag; drag = null; d.el?.remove(); highlight(null, false);
-  if (d.moved) { tryPlace(d.id, e.clientX, e.clientY); return; }
+  if (d.moved) { tryPlace(d.id, e.clientX, e.clientY - d.off); return; }
   // simple toucher : sélectionner la pièce
   $('tray').querySelectorAll('.pc.sel').forEach(x => x !== d.b && x.classList.remove('sel'));
   d.b.classList.toggle('sel'); sel = d.b.classList.contains('sel') ? d.id : null;
