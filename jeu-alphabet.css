@@ -84,3 +84,6 @@ html.emb .flower-title { display: none; }
 
 /* Les mots les plus longs restent visibles sur les petits écrans. */
 .wgroup { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+
+.abc-only{display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.abc-big{flex:1;display:grid;place-items:center;width:100%;font:800 64px/1 Georgia,serif;color:#b8862f;background:radial-gradient(circle,#fff6d6,#f2c230 120%);border-radius:12px;margin:6px 0}

@@ -3,11 +3,11 @@
 // L'aperçu hors ligne intègre les mêmes portraits directement dans le fichier.
 const config = window.meliAlphabet;
 const photoFor = (id, format = 'vignettes') => window.alphabetPortraits?.[id]?.[format]
-  ?? `${config.assets}/${format}/${id}.webp`;
+  ?? (id.includes('/') ? id.replace('/', `/${format}/`) + '.webp' : `${config.assets}/${format}/${id}.webp`);
 const ALL = config.rows.map(([l, n, c, s]) => ({ l, n, c, id: s, photo: photoFor(s), buttonPhoto: photoFor(s, 'boutons'), ok: false }));
 const LETTERS = [...new Set(ALL.map(f => f.l))];
 let byL = {};
-const LETTRE_SEULE = new Set([]); // toutes les lettres ont maintenant leur fleur
+const LETTRE_SEULE = new Set(config.letterOnly || []); // lettres sans image facile : on montre la lettre elle-même
 const LT = Object.fromEntries([...LETTRE_SEULE].map(l => [l, { l, n: 'La lettre ' + l, c: '#f2c230', letter: true, ok: false }]));
 function drawSet() { byL = Object.fromEntries(LETTERS.map(l => { if (LT[l]) return [l, LT[l]]; const c = ALL.filter(f => f.l === l), p = c.filter(f => f.ok); const pool = p.length ? p : c; return [l, pool[Math.floor(Math.random() * pool.length)]]; })); }
 drawSet();
@@ -146,7 +146,8 @@ document.querySelectorAll('.mode button').forEach(b => b.addEventListener('click
   if (mode === 'abc') mm('jouer', config.introAlphabet, 5000);
 }));
 function renderAbc() {
-  $('abc').innerHTML = ALL.map(f => `
+  $('abc').innerHTML = ALL.map(f => LT[f.l] ? `
+    <div class="abc-card abc-only"><span class="abc-letter">${f.l}</span><span class="abc-big">${f.l}</span><span class="abc-name">La lettre ${f.l}</span></div>` : `
     <button type="button" class="abc-card" data-alphabet-photo="${f.id}" data-caption="${f.n}">
       <span class="abc-letter">${f.l}</span>
       <img src="${f.photo}" alt="" loading="lazy" draggable="false">
