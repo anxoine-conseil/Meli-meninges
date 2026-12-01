@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Le chemin des nombres : tracez un seul chemin qui passe par toutes les cases et relie les nombres dans l’ordre. Un casse-tête gratuit, quatre niveaux, une nouvelle grille à chaque partie.">
+<link rel="canonical" href="https://meli-meninges.fr/chemin-nombres.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Méli-Méninges">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Le chemin des nombres, casse-tête gratuit – Méli-Méninges">
+<meta property="og:description" content="Un seul chemin, toutes les cases, les nombres dans l’ordre. Gratuit, sans inscription.">
+<meta property="og:url" content="https://meli-meninges.fr/chemin-nombres.html">
+<meta property="og:image" content="https://meli-meninges.fr/partage-jeux.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Le chemin des nombres, casse-tête gratuit – Méli-Méninges</title>
+<style>
+:root{--ink:#2b1d0e;--soft:#6e5a44;--paper:#fffaf0;--line:#ead9b8;--gold:#c99a2e;--brown:#6b4520;--ok:#2e8b57;--bad:#b3261e;--path:#e07a1f}
+*{box-sizing:border-box;min-width:0}
+html{background:transparent}
+body{margin:0;background:#fbf6ea;border-radius:16px;color:var(--ink);font:17px/1.5 Sora,"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;padding:14px 12px 16px}
+.wrap{max-width:640px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.lbl{font-weight:800;color:var(--soft);font-size:15px;margin-right:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:700 15px Sora,system-ui,sans-serif;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.btn{font:800 16px Sora,system-ui,sans-serif;border:0;border-radius:14px;min-height:50px;padding:0 16px;cursor:pointer;color:#fff;background:var(--brown);box-shadow:0 3px 0 #4a2e12}
+.btn.alt{background:#fff;color:var(--brown);border:2px solid var(--gold);box-shadow:0 3px 0 #b8862f}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.status{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:var(--soft);margin:0 2px 8px;font-size:16px}
+.status b{color:var(--ink)}
+.board{position:relative;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+.grid{position:relative;display:grid;margin:0 auto;width:min(100%,560px);aspect-ratio:1;border:2px solid #3b2a1a;border-radius:10px;overflow:hidden;background:#fff}
+.c{position:relative;border-right:1px solid #d9c7a4;border-bottom:1px solid #d9c7a4;cursor:pointer}
+.c.on{background:#fde7cc}
+svg.path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.num{position:absolute;left:50%;top:50%;width:66%;height:66%;transform:translate(-50%,-50%);border-radius:50%;background:#1f2433;color:#fff;display:grid;place-items:center;font-weight:800;font-size:var(--fs);line-height:1;z-index:2;pointer-events:none;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.num.done{background:var(--path)}
+.num.next{outline:4px solid #ffcf3f;outline-offset:2px}
+.c.flash{animation:fl .5s}
+@keyframes fl{0%,100%{background:#fff}40%{background:#ffd4cf}}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;justify-content:center}
+.msg{min-height:1.5em;font-weight:700;color:var(--soft);margin:10px 0 0;text-align:center}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.win{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,250,240,.86);z-index:5;padding:12px;border-radius:16px}
+.win .box{background:var(--paper);border:3px solid var(--gold);border-radius:24px;padding:14px 18px 18px;text-align:center;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.win img{height:90px}
+.win h2{margin:6px 0 4px;font-size:28px}
+.win p{margin:0 0 16px;color:var(--soft)}
+.how{color:var(--soft);font-size:15px;margin:12px 2px 0}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><span class="lbl">Niveau :</span><div class="chips" id="levels"></div><button class="btn alt" id="newBtn" type="button">Nouvelle grille</button></div>
+  <p id="resumeMsg" hidden style="margin:0 0 10px;padding:8px 12px;border-radius:12px;background:#e6f3ea;color:#1f5a35;font-weight:700"></p>
+  <div class="status"><span>Cases remplies : <b id="cnt"></b></span><span>⏱ <b id="time">0:00</b></span></div>
+  <div class="board" id="board">
+    <div class="grid" id="grid" role="grid" aria-label="Grille du chemin des nombres"></div>
+    <div class="win hidden" id="win"><div class="box"><img src="mascotte/eureka.png" alt=""><h2>Bravo !</h2><p id="winTxt"></p><button class="btn" id="againBtn" type="button">Une autre grille</button></div></div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="actions">
+    <button class="btn alt" id="undoBtn" type="button">↩ Revenir d’une case</button>
+    <button class="btn alt" id="hintBtn" type="button">💡 Un indice</button>
+    <button class="btn alt" id="clearBtn" type="button">Tout effacer</button>
+  </div>
+  <p class="how">Partez du <b>1</b> et faites glisser le doigt de case en case (ou touchez les cases l’une après l’autre). Le chemin doit passer par <b>toutes les cases</b>, une seule fois, et rencontrer les nombres <b>dans l’ordre</b> : 1, 2, 3… jusqu’au dernier. Pour revenir en arrière, repassez sur le chemin ou touchez une case déjà tracée.</p>
+</div>
+<script src="chemin-moteur.js"></script>
+<script src="chemin-banque.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const LEVELS = [{ k: 1, t: 'Facile', g: 'facile', n: 4, nums: 5 }, { k: 2, t: 'Moyen', g: 'moyenne', n: 5, nums: 7 }, { k: 3, t: 'Difficile', g: 'difficile', n: 6, nums: 10 }, { k: 4, t: 'Expert', g: 'experte', n: 7, bank: true }];
+const KEY = 'mm-chemin-partie';
+let lvl = 1; try { lvl = +localStorage.getItem('mm-chemin-niveau') || 1; } catch (e) {}
+let P = null; // { lvl, n, nums:[[case,numéro]], sol:[cases], path:[cases], t: secondes }
+let numAt = new Map(), K = 0, timer = null, won = false;
+
+/* ---------- Grilles ---------- */
+function fromBank(n) {
+  const B = window.CHEMIN_BANQUE, g = B[Math.random() * B.length | 0];
+  // 8 façons de tourner ou retourner la grille, et le chemin peut aussi se lire à l’envers
+  const t = Math.random() * 8 | 0, map = i => { let r = i / n | 0, c = i % n; if (t & 1) c = n - 1 - c; if (t & 2) r = n - 1 - r; if (t & 4) [r, c] = [c, r]; return r * n + c; };
+  let sol = g.p.map(map), ks = g.k.slice();
+  if (Math.random() < 0.5) { sol = sol.reverse(); ks = ks.map(i => n * n - 1 - i).reverse(); }
+  return { sol, nums: ks.map((i, j) => [sol[i], j + 1]) };
+}
+function newGrid() {
+  const L = LEVELS.find(l => l.k === lvl);
+  let g;
+  if (L.bank && window.CHEMIN_BANQUE) g = fromBank(L.n);
+  else { const m = Chemin.make(L.n, L.nums || 8); g = { sol: m.path, nums: m.nums }; }
+  P = { lvl, n: L.n, nums: g.nums, sol: g.sol, path: [], t: 0 };
+}
+
+/* ---------- Dessin ---------- */
+let cells = [], svg = null;
+function draw() {
+  const n = P.n, grid = $('grid');
+  numAt = new Map(P.nums); K = Math.max(...numAt.values());
+  grid.style.gridTemplateColumns = `repeat(${n},1fr)`;
+  grid.style.setProperty('--fs', `min(${Math.round(30 * 5 / n)}px, ${(52 / n).toFixed(1)}vw)`);
+  grid.innerHTML = '';
+  cells = [];
+  for (let i = 0; i < n * n; i++) {
+    const d = document.createElement('div'); d.className = 'c'; d.dataset.i = i;
+    if (i % n === n - 1) d.style.borderRight = '0';
+    if (i >= n * (n - 1)) d.style.borderBottom = '0';
+    if (numAt.has(i)) { const s = document.createElement('span'); s.className = 'num'; s.textContent = numAt.get(i); d.appendChild(s); }
+    grid.appendChild(d); cells.push(d);
+  }
+  svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'path'); svg.setAttribute('viewBox', `0 0 ${n} ${n}`);
+  grid.appendChild(svg);
+  render();
+}
+function render() {
+  const n = P.n, on = new Set(P.path);
+  cells.forEach((d, i) => d.classList.toggle('on', on.has(i)));
+  const pts = P.path.map(i => `${(i % n) + .5},${(i / n | 0) + .5}`).join(' ');
+  const head = P.path[P.path.length - 1];
+  svg.innerHTML = P.path.length ? `<polyline points="${pts}" fill="none" stroke="#e07a1f" stroke-width=".36" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>` +
+    `<circle cx="${(head % n) + .5}" cy="${(head / n | 0) + .5}" r=".22" fill="#b4520a"/>` : '';
+  const want = nextWanted();
+  cells.forEach((d, i) => { const s = d.querySelector('.num'); if (!s) return; const v = numAt.get(i); s.classList.toggle('done', on.has(i)); s.classList.toggle('next', !won && v === want); });
+  $('cnt').textContent = `${P.path.length} / ${n * n}`;
+}
+const nextWanted = () => { let w = 1; for (const x of P.path) if (numAt.get(x) === w) w++; return w; };
+
+/* ---------- Règles ---------- */
+const adj = (a, b) => { const n = P.n; return (Math.abs(a - b) === n) || (Math.abs(a - b) === 1 && (a / n | 0) === (b / n | 0)); };
+function say(t, cls = '') { const m = $('msg'); m.textContent = t; m.className = 'msg ' + cls; }
+function flash(i) { const d = cells[i]; d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); }
+// Essaie d’ajouter la case i au bout du chemin ; renvoie vrai si c’est fait
+function extend(i, quiet) {
+  const p = P.path, head = p[p.length - 1];
+  if (!p.length) {
+    if (numAt.get(i) !== 1) { if (!quiet) { say('Le chemin commence toujours sur le 1.', 'err'); flash(i); } return false; }
+    p.push(i); return true;
+  }
+  if (p.includes(i)) return false;
+  if (!adj(head, i)) { if (!quiet) { say('Avancez d’une case à la fois, sans diagonale.', 'err'); flash(i); } return false; }
+  if (numAt.get(head) === K) { if (!quiet) say(`Le chemin s’arrête sur le ${K} : il doit être la dernière case.`, 'err'); return false; }
+  const v = numAt.get(i), want = nextWanted();
+  if (v !== undefined && v !== want) { if (!quiet) { say(`Pas encore ! Il faut d’abord passer par le ${want}.`, 'err'); flash(i); } return false; }
+  p.push(i); return true;
+}
+function changed() {
+  render(); save(); startTimer();
+  const N = P.n * P.n, head = P.path[P.path.length - 1];
+  if (P.path.length === N && numAt.get(head) === K) return victory();
+  if (numAt.get(head) === K && P.path.length < N) say(`Vous êtes au ${K}, mais il reste ${N - P.path.length} case${N - P.path.length > 1 ? 's' : ''} vide${N - P.path.length > 1 ? 's' : ''} : le chemin doit passer partout.`, 'err');
+}
+
+/* ---------- Doigt et souris ---------- */
+let dragging = false, lastCell = -1;
+function cellAt(x, y) {
+  const r = $('grid').getBoundingClientRect(), n = P.n;
+  const c = Math.floor((x - r.left) / r.width * n), rr = Math.floor((y - r.top) / r.height * n);
+  if (c < 0 || rr < 0 || c >= n || rr >= n) return -1;
+  // on ne compte la case que si le doigt est assez à l’intérieur (évite les sauts en diagonale)
+  const fx = (x - r.left) / r.width * n - c, fy = (y - r.top) / r.height * n - rr;
+  return { i: rr * n + c, inner: fx > .18 && fx < .82 && fy > .18 && fy < .82 };
+}
+function moveTo(i) {
+  const p = P.path;
+  if (i === p[p.length - 1]) return;
+  if (p.length > 1 && i === p[p.length - 2]) { p.pop(); return changed(); }
+  if (p.includes(i)) { p.length = p.indexOf(i) + 1; return changed(); }
+  // le doigt a pu aller vite : on avance case par case en ligne droite vers lui
+  const n = P.n; let guard = 0, ok = false;
+  while (p[p.length - 1] !== i && guard++ < n * 2) {
+    const h = p[p.length - 1], hr = h / n | 0, hc = h % n, tr = i / n | 0, tc = i % n;
+    const step = Math.abs(tr - hr) >= Math.abs(tc - hc) ? h + Math.sign(tr - hr) * n : h + Math.sign(tc - hc);
+    if (!extend(step, !adj(h, i) && step !== i)) break;
+    ok = true;
+  }
+  if (ok) { say(''); changed(); }
+}
+$('grid').addEventListener('pointerdown', e => {
+  if (won) return;
+  const h = cellAt(e.clientX, e.clientY); if (h === -1) return;
+  e.preventDefault();
+  const i = h.i, p = P.path;
+  if (p.includes(i)) { p.length = p.indexOf(i) + 1; say(''); changed(); }
+  else if (!p.length) { if (!extend(i)) return; say(''); changed(); }
+  else if (adj(p[p.length - 1], i)) { if (extend(i)) { say(''); changed(); } }
+  else { say('Touchez une case juste à côté du bout du chemin (le rond foncé).', 'err'); flash(i); return; }
+  dragging = true; lastCell = i;
+  try { $('grid').setPointerCapture(e.pointerId); } catch (x) {}
+});
+$('grid').addEventListener('pointermove', e => {
+  if (!dragging || won) return;
+  const h = cellAt(e.clientX, e.clientY); if (h === -1 || !h.inner || h.i === lastCell) return;
+  lastCell = h.i; moveTo(h.i);
+});
+const up = () => { dragging = false; };
+$('grid').addEventListener('pointerup', up); $('grid').addEventListener('pointercancel', up);
+
+/* ---------- Boutons ---------- */
+$('undoBtn').onclick = () => { if (won || !P.path.length) return; P.path.pop(); say(''); changed(); };
+$('clearBtn').onclick = () => { if (won) return; P.path = []; say('Grille effacée : repartez du 1.'); changed(); };
+$('hintBtn').onclick = () => {
+  if (won) return;
+  const p = P.path; let k = 0;
+  while (k < p.length && p[k] === P.sol[k]) k++;
+  if (k < p.length) { p.length = k; say(k ? 'Le chemin s’égarait : il repart de la dernière bonne case, plus une case.' : 'Le chemin s’égarait dès le début : on repart du 1.', 'ok'); }
+  else say('La case suivante est indiquée.', 'ok');
+  p.push(P.sol[p.length]); P.hints = (P.hints || 0) + 1; changed();
+};
+$('newBtn').onclick = () => start(true);
+$('againBtn').onclick = () => start(true);
+$('levels').innerHTML = LEVELS.map(l => `<button class="chip" type="button" data-l="${l.k}" aria-pressed="${l.k === lvl}">${l.t} ${l.n}×${l.n}</button>`).join('');
+$('levels').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; lvl = +b.dataset.l; try { localStorage.setItem('mm-chemin-niveau', lvl); } catch (x) {} start(true); };
+
+/* ---------- Temps, sauvegarde, victoire ---------- */
+const fmt = s => `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`;
+function startTimer() { if (timer || won || !P.path.length) return; timer = setInterval(() => { if (document.hidden) return; P.t++; $('time').textContent = fmt(P.t); if (P.t % 5 === 0) save(); }, 1000); }
+function stopTimer() { clearInterval(timer); timer = null; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }
+function victory() {
+  won = true; stopTimer(); render();
+  const L = LEVELS.find(l => l.k === P.lvl);
+  $('winTxt').textContent = `Grille ${L.g} réussie en ${fmt(P.t)}${P.hints ? ` avec ${P.hints} indice${P.hints > 1 ? 's' : ''}` : ''}.`;
+  $('win').classList.remove('hidden'); say('');
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  try { window.parent !== window && window.parent.postMessage({ mm: 'win' }, '*'); } catch (e) {}
+}
+function start(fresh) {
+  stopTimer(); won = false; $('win').classList.add('hidden'); say(''); $('resumeMsg').hidden = true;
+  let saved = null; if (!fresh) try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (saved && saved.sol && saved.path) { P = saved; lvl = P.lvl; $('resumeMsg').textContent = 'Votre grille en cours vous attend : reprenez là où vous en étiez.'; $('resumeMsg').hidden = false; }
+  else newGrid();
+  document.querySelectorAll('#levels [data-l]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.l === lvl));
+  $('time').textContent = fmt(P.t);
+  draw(); save(); startTimer();
+  if (!P.path.length) say('Commencez par toucher le 1.');
+}
+start(false);
+})();
+</script>
+<script src="retour-accueil.js"></script>
+</body>
+</html>
