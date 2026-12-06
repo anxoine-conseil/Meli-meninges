@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>La bataille des fleurs (essai) – Méli-Méninges</title>
+<style>
+@font-face { font-family:'Fraunces Cabinet'; src:url(fonts/fraunces-900.woff2) format('woff2'); font-weight:900; font-display:swap; }
+:root{--ink:#2b1d0e;--soft:#6e5a44;--paper:#fffaf0;--line:#ead9b8;--gold:#c99a2e;--brown:#6b4520;--green:#2f5d3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fbf6ea;border-radius:16px;color:var(--ink);font:17px/1.5 Sora,"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;padding:14px 12px 18px}
+.wrap{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font:900 clamp(28px,7.5vw,40px)/1.05 'Fraunces Cabinet',Georgia,serif}
+h1 em{font-style:italic;color:#9a3412}
+.sub{margin:2px 0 0;color:var(--soft);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:700 15px Sora,system-ui,sans-serif;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.side{display:flex;align-items:center;gap:12px;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:8px 12px}
+.side b{font-size:17px}.side span{color:var(--soft);font-size:15px}
+.pile{position:relative;width:54px;height:81px;flex:none}
+.pile i{position:absolute;inset:0;border-radius:7px;background:#fffaf0 url(logo/mm-96.png) center/60% no-repeat;border:3px solid var(--green);box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.pile i:nth-child(2){transform:translate(3px,-3px)}.pile i:nth-child(3){transform:translate(6px,-6px)}
+.pile.empty i{display:none}
+.table{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.slot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.slot small{font-weight:700;color:var(--soft)}
+.card{width:100%;aspect-ratio:2/3;border-radius:14px;background:#efe6d3;border:2px dashed var(--line);position:relative;overflow:hidden}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px}
+.card.back{background:#fffaf0 url(logo/mm-192.png) center/55% no-repeat;border:5px solid var(--green)}
+.card.win{box-shadow:0 0 0 5px #ffcf3f}
+.card.show{animation:fl .35s ease}
+@keyframes fl{from{transform:rotateY(90deg) scale(.95)}to{transform:none}}
+.under{font-size:13px;color:var(--soft);min-height:20px}
+.msg{min-height:54px;font-size:17px;font-weight:700;line-height:1.35;padding:10px 14px;border-radius:14px;background:#fff;border:2px solid var(--line);text-align:center}
+.msg.good{border-color:#2e8b57;background:#e6f3ea;color:#1f5a35}
+.msg.bad{border-color:#b3261e;background:#fdecea;color:#8e1b14}
+.msg.war{border-color:#c99a2e;background:#fff4d6;color:#7a4b00;font-size:20px}
+.btn{font:800 19px Sora,system-ui,sans-serif;border:0;border-radius:16px;min-height:62px;padding:0 18px;cursor:pointer;color:#fff;background:var(--brown);box-shadow:0 4px 0 #4a2e12;width:100%}
+.btn.alt{background:#fff;color:var(--brown);border:2px solid var(--gold);box-shadow:0 3px 0 #b8862f;min-height:48px;font-size:16px}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+.end{background:var(--paper);border:3px solid var(--gold);border-radius:20px;padding:16px;text-align:center}
+.end img{height:110px}.end h2{margin:4px 0;font:900 28px 'Fraunces Cabinet',Georgia,serif}
+details{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-size:16px}
+details summary{font-weight:800;cursor:pointer}
+.note{font-size:13px;color:var(--soft);text-align:center;margin:0}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><h1>La bataille des <em>fleurs</em></h1><p class="sub">Retournez une carte : la fleur qui a le plus grand chiffre gagne !</p></div>
+  <div class="chips"><span style="font-weight:800;color:var(--soft)">Partie :</span><button class="chip" data-len="15" type="button">Courte (15 tours)</button><button class="chip" data-len="0" type="button">Jusqu’au bout</button></div>
+
+  <div class="side"><div class="pile" id="pileB"><i></i><i></i><i></i></div><div><b>Monsieur Méninge</b><br><span id="cntB"></span></div></div>
+  <div class="table">
+    <div class="slot"><small>Monsieur Méninge</small><div class="card" id="cardB"></div><div class="under" id="undB"></div></div>
+    <div class="slot"><small>Vous</small><div class="card" id="cardA"></div><div class="under" id="undA"></div></div>
+  </div>
+  <div class="msg" id="msg" role="status" aria-live="polite">Touchez « Retourner ma carte » pour commencer.</div>
+  <div class="side"><div class="pile" id="pileA"><i></i><i></i><i></i></div><div><b>Vous</b><br><span id="cntA"></span></div></div>
+  <button class="btn" id="go" type="button">Retourner ma carte</button>
+  <div class="row"><button class="btn alt" id="auto" type="button">▶ Jouer tout seul</button><button class="btn alt" id="again" type="button">Nouvelle partie</button></div>
+
+  <div class="end hidden" id="end"><img id="endImg" src="mascotte/eureka.png" alt=""><h2 id="endT"></h2><p id="endP" style="margin:0 0 12px;color:var(--soft)"></p><button class="btn" id="again2" type="button">Rejouer</button></div>
+
+  <details><summary>📖 La règle de la bataille</summary>
+    <ol>
+      <li>Les cartes sont partagées entre vous et Monsieur Méninge.</li>
+      <li>Chacun retourne la carte du dessus de son paquet. <b>Le plus grand chiffre gagne</b> et ramasse les deux cartes. La couleur de la fleur ne compte pas.</li>
+      <li>Si les deux chiffres sont pareils, c’est la <b>bataille !</b> Chacun pose une carte cachée, puis une carte visible. Le plus grand chiffre ramasse tout le tas.</li>
+      <li>Celui qui n’a plus de cartes a perdu. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
+    </ol>
+  </details>
+  <p class="note">Version d’essai avec les premières cartes dessinées (18 cartes). Dessins : Jean-Louis Anxoine.</p>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+// cartes disponibles : fleur, chiffre, couleurs dessinées
+const FLEURS = [
+  { k: 'narcisse', n: 'Narcisse', a: 'le ', f: 0, v: 1, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'anemone', n: 'Anémone', a: 'l’', f: 1, v: 2, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3, c: ['vert', 'bleu', 'violet'] },
+  { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] }
+];
+const FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
+const ALL = FLEURS.flatMap(f => f.c.map(c => ({ src: `cartes-fleurs/${f.k}-${c}.webp`, v: f.v, n: f.n + ' ' + (f.f ? FEM[c] || c : c), a: f.a, c })));
+ALL.forEach(c => { const i = new Image(); i.src = c.src; });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let A, B, pot, war, tours, LEN = 15, over, autoT = null, busy = false;
+try { LEN = +(localStorage.getItem('mm-bataille-len') ?? 15); } catch (e) {}
+function chips() { document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.len === LEN)); }
+document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => { LEN = +b.dataset.len; try { localStorage.setItem('mm-bataille-len', LEN); } catch (e) {} chips(); newGame(); });
+
+function newGame() {
+  stopAuto();
+  const d = shuffle(ALL.slice()); if (d.length % 2) d.pop();
+  A = d.slice(0, d.length / 2); B = d.slice(d.length / 2); pot = []; war = false; tours = 0; over = false; busy = false;
+  setCard('cardA', null); setCard('cardB', null); $('undA').textContent = $('undB').textContent = '';
+  $('end').classList.add('hidden'); $('go').disabled = false;
+  say('Touchez « Retourner ma carte » pour commencer.'); counts();
+}
+function counts() {
+  $('cntA').textContent = `${A.length} carte${A.length > 1 ? 's' : ''}`;
+  $('cntB').textContent = `${B.length} carte${B.length > 1 ? 's' : ''}`;
+  $('pileA').classList.toggle('empty', !A.length); $('pileB').classList.toggle('empty', !B.length);
+}
+function setCard(id, c, hidden) {
+  const el = $(id); el.className = 'card'; el.innerHTML = '';
+  if (hidden) el.classList.add('back');
+  else if (c) { el.innerHTML = `<img src="${c.src}" alt="${c.n}, ${c.v}">`; void el.offsetWidth; el.classList.add('show'); }
+}
+function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (k ? ' ' + k : ''); }
+
+function step() {
+  if (over || busy) return;
+  if (war) {
+    // bataille : une carte cachée chacun, puis une visible
+    if (A.length < 2 || B.length < 2) return finish(A.length >= 2 ? 'A' : B.length >= 2 ? 'B' : (A.length >= B.length ? 'A' : 'B'));
+    pot.push(A.shift(), B.shift());
+    setCard('cardA', null, true); setCard('cardB', null, true);
+    $('undA').textContent = $('undB').textContent = 'une carte cachée…';
+    busy = true; setTimeout(() => { busy = false; reveal(); }, 700);
+    return;
+  }
+  if (!A.length || !B.length) return finish(A.length ? 'A' : 'B');
+  $('undA').textContent = $('undB').textContent = '';
+  reveal();
+}
+function reveal() {
+  const a = A.shift(), b = B.shift(); pot.push(a, b);
+  setCard('cardA', a); setCard('cardB', b);
+  if (a.v === b.v) {
+    war = true; say(`${a.v} contre ${b.v} : BATAILLE ! Touchez encore pour continuer.`, 'war');
+    $('go').textContent = 'Bataille ! Continuer';
+    counts(); return;
+  }
+  war = false; $('go').textContent = 'Retourner ma carte';
+  const winA = a.v > b.v, n = pot.length;
+  const gain = shuffle(pot.splice(0));
+  (winA ? A : B).push(...gain);
+  $(winA ? 'cardA' : 'cardB').classList.add('win');
+  tours++;
+  say(winA ? `Votre ${a.n} (${a.v}) bat ${b.a}${b.n} (${b.v}) : vous gagnez ${n} cartes !`
+           : `${cap(b.a)}${b.n} (${b.v}) de Monsieur Méninge bat votre ${a.n} (${a.v}).`, winA ? 'good' : 'bad');
+  counts();
+  if (!A.length || !B.length) return finish(A.length ? 'A' : 'B');
+  if (LEN && tours >= LEN) return finish(A.length === B.length ? null : A.length > B.length ? 'A' : 'B');
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function finish(w) {
+  const parTours = A.length && B.length;
+  over = true; stopAuto(); $('go').disabled = true; counts();
+  const t = $('endT'), p = $('endP');
+  if (w === 'A') { $('endImg').src = 'mascotte/eureka.png'; t.textContent = 'Bravo, vous avez gagné !'; p.textContent = parTours ? `Après ${tours} tours : ${A.length} cartes contre ${B.length}.` : 'Monsieur Méninge n’a plus de cartes.'; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
+  else if (w === 'B') { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Monsieur Méninge gagne !'; p.textContent = parTours ? `Après ${tours} tours : ${B.length} cartes contre ${A.length}.` : 'Vous n’avez plus de cartes. Une revanche ?'; }
+  else { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Égalité !'; p.textContent = `Après ${tours} tours, chacun a ${A.length} cartes.`; }
+  $('end').classList.remove('hidden'); $('end').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function stopAuto() { clearInterval(autoT); autoT = null; $('auto').textContent = '▶ Jouer tout seul'; }
+$('auto').onclick = () => { if (autoT) return stopAuto(); if (over) return; autoT = setInterval(step, 1600); $('auto').textContent = '⏸ Arrêter'; step(); };
+$('go').onclick = () => { stopAuto(); step(); };
+$('again').onclick = newGame; $('again2').onclick = () => { newGame(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+chips(); newGame();
+})();
+</script>
+<script src="retour-accueil.js"></script>
+</body>
+</html>
