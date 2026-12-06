@@ -74,7 +74,7 @@ details summary{font-weight:800;cursor:pointer}
       <li>Celui qui n’a plus de cartes a perdu. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
     </ol>
   </details>
-  <p class="note">Version d’essai avec les premières cartes dessinées (18 cartes). Dessins : Jean-Louis Anxoine.</p>
+  <p class="note">Version d’essai avec les premières cartes dessinées (30 cartes). Dessins : Jean-Louis Anxoine.</p>
 </div>
 <script>
 (() => {
@@ -84,7 +84,9 @@ const $ = id => document.getElementById(id);
 const FLEURS = [
   { k: 'narcisse', n: 'Narcisse', a: 'le ', f: 0, v: 1, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
   { k: 'anemone', n: 'Anémone', a: 'l’', f: 1, v: 2, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3, c: ['vert', 'bleu', 'violet'] },
+  { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'oeillet', n: 'Œillet', a: 'l’', f: 0, v: 4, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'jacinthe', n: 'Jacinthe', a: 'la ', f: 1, v: 6, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
   { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] }
 ];
 const FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
@@ -154,7 +156,8 @@ function reveal() {
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function finish(w) {
   const parTours = A.length && B.length;
-  over = true; stopAuto(); $('go').disabled = true; counts();
+  over = true; stopAuto(); $('go').disabled = true; counts(); war = false; $('go').textContent = 'Retourner ma carte';
+  if (!A.length || !B.length || A.length < 2 || B.length < 2) say(A.length > B.length ? 'Monsieur Méninge n’a plus assez de cartes : la partie est finie.' : B.length > A.length ? 'Vous n’avez plus assez de cartes : la partie est finie.' : 'La partie est finie.');
   const t = $('endT'), p = $('endP');
   if (w === 'A') { $('endImg').src = 'mascotte/eureka.png'; t.textContent = 'Bravo, vous avez gagné !'; p.textContent = parTours ? `Après ${tours} tours : ${A.length} cartes contre ${B.length}.` : 'Monsieur Méninge n’a plus de cartes.'; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
   else if (w === 'B') { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Monsieur Méninge gagne !'; p.textContent = parTours ? `Après ${tours} tours : ${B.length} cartes contre ${A.length}.` : 'Vous n’avez plus de cartes. Une revanche ?'; }
