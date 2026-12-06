@@ -2490,7 +2490,7 @@ function whenPlayed(k) {
 }
 function memo(k) {   // ce que le jeu a gardé en mémoire : partie interrompue, record ou score
   const sign = n => (n > 0 ? '+' : '') + n;
-  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie', ech: 'mm-echecs-partie', mct: 'mm-mct-partie', mc: 'mm-mc-partie', chn: 'mm-chemin-partie', flr: 'mm-fleuriste-partie2' }[k];
+  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie', ech: 'mm-echecs-partie', mct: 'mm-mct-partie', mc: 'mm-mc-partie', chn: 'mm-chemin-partie', flr: 'mm-fleuriste-partie3' }[k];
   if (enCours) { const r = readLS(enCours, null); if (r) return k === 'bri' && r.score != null ? `Partie en cours (${r.score} points) : elle vous attend` : (k === 'tarot.html' || k === 'belote.html' ? 'Donne en cours : elle vous attend' : k === 'ech' || k === 'mct' ? 'Partie en cours : elle vous attend' : 'Grille en cours : elle vous attend'); }
   if (k === 'tarot.html') { const t = readLS('mm-tarot', null); if (t && t.history && t.history.length) return `Votre total : ${sign(t.totals[0])}`; }
   if (k === 'belote.html') { const t = readLS('mm-belote', null); if (t && t.history && t.history.length) return `Partie : Nous ${t.totals[0]} · Eux ${t.totals[1]}`; }

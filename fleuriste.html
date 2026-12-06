@@ -55,9 +55,9 @@ h1 em{font-style:italic;color:#9a3412}
 .msg.good{border-color:var(--ok);background:#e6f3ea;color:#1f5a35}
 .table{background:var(--paper);border:2px solid var(--gold);border-radius:18px;padding:10px}
 .boardwrap{position:relative;width:100%;margin:0 auto;border-radius:10px;overflow:hidden;background:#fff}
-.ghost{position:absolute;inset:0;background-size:100% 100%;pointer-events:none;opacity:.32}
+.ghost{position:absolute;inset:0;background-size:100% 100%;pointer-events:none;opacity:.5}
 .board{position:absolute;inset:0;display:grid}
-.cell{border:0;padding:0;margin:0;border-right:1px solid rgba(107,69,32,.25);border-bottom:1px solid rgba(107,69,32,.25);background:transparent;cursor:pointer}
+.cell{border:0;padding:0;margin:0;border-right:1px solid rgba(255,255,255,.85);border-bottom:1px solid rgba(255,255,255,.85);background:transparent;cursor:pointer}
 .cell.filled{cursor:default;border-color:transparent}
 .cell.pre{pointer-events:none}
 .cell.target{background-color:rgba(201,154,46,.16)}
@@ -112,7 +112,7 @@ html.in-frame .ttl{display:none}
     <div class="players" id="players"></div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
     <div class="table"><div class="boardwrap" id="boardwrap"><div class="ghost" id="ghost"></div><div class="board" id="board"></div></div></div>
-    <div class="model hidden" id="model"><img id="modelImg" alt="Modèle du bouquet"><span>Le modèle du bouquet, pour vous aider à placer vos cartes.</span></div>
+    <div class="model hidden" id="model"><img id="modelImg" alt="Modèle du bouquet"><span>Le modèle du bouquet.</span></div>
     <div class="handhead"><b>Votre main</b><span id="deckInfo"></span></div>
     <div class="hand" id="hand"></div>
     <div class="actions">
@@ -157,12 +157,12 @@ html.in-frame .ttl{display:none}
 <script>
 (() => {
 'use strict';
-const META = {"urne":{"cols":4,"rows":6,"pre":[0,3,4,7,8,11],"pts":[0,2,1,0,0,2,2,0,0,2,2,0,3,3,3,2,2,3,3,2,1,2,2,1]},"rond":{"cols":5,"rows":5,"pre":[0,4,21,22,24],"pts":[0,2,2,2,0,2,3,2,3,2,1,2,2,2,2,1,1,2,2,1,1,0,0,1,0]},"ovale":{"cols":5,"rows":4,"pre":[0,4,15,19],"pts":[0,2,3,2,0,2,3,3,3,2,2,3,3,2,1,0,2,3,2,0]},"rondella":{"cols":4,"rows":4,"pre":[],"pts":[1,2,2,1,2,3,3,2,2,3,3,2,1,3,3,1]},"millesime":{"cols":5,"rows":4,"pre":[],"pts":[2,1,2,3,2,1,2,3,2,2,1,2,2,2,2,2,2,1,2,3]},"atmosphere":{"cols":5,"rows":4,"pre":[],"pts":[3,3,3,2,2,2,3,3,2,1,2,2,2,1,1,2,2,1,1,1]},"clown":{"cols":4,"rows":4,"pre":[],"pts":[1,1,3,2,2,3,2,2,2,3,2,3,2,3,1,1]}};
+const META = {"urne":{"cols":8,"rows":12,"pre":[0,1,2,5,6,7,8,9,10,14,15,16,17,18,22,23,24,25,26,30,31,32,33,38,39,40,41,46,47,48,49,54,55,56,63,81,87,88,89,93,94,95],"pts":[0,0,0,1,1,0,0,0,0,0,0,2,2,1,0,0,0,0,0,2,2,1,0,0,0,0,0,2,3,1,0,0,0,0,2,2,3,1,0,0,0,0,2,2,2,3,0,0,0,0,3,2,2,3,0,0,0,3,3,2,2,3,2,0,1,3,3,3,2,3,2,1,1,2,2,3,3,3,2,2,1,0,2,3,2,2,1,0,0,0,1,2,2,0,0,0]},"rond":{"cols":10,"rows":10,"pre":[0,1,2,7,8,9,10,11,18,19,20,29,39,61,70,71,72,77,78,79,80,82,83,84,85,87,88,89,90,91,92,93,94,95,96,97,98,99],"pts":[0,0,0,1,2,3,1,0,0,0,0,0,2,3,2,2,2,2,0,0,0,2,2,3,2,2,2,2,1,0,1,2,3,2,2,2,3,3,2,0,1,2,2,2,2,2,3,2,3,1,1,1,2,3,2,2,2,2,2,1,1,0,1,2,2,2,2,2,1,1,0,0,0,1,1,2,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0]},"ovale":{"cols":11,"rows":8,"pre":[0,1,2,3,7,8,9,10,11,12,20,21,22,23,31,32,33,43,65,66,67,75,76,77,78,79,81,82,83,84,85,86,87],"pts":[0,0,0,0,2,3,2,0,0,0,0,0,0,1,3,3,3,2,2,1,0,0,0,0,3,3,3,3,3,2,2,0,0,0,2,3,2,2,3,2,3,3,2,0,2,2,3,2,3,3,3,2,2,2,1,1,2,2,3,3,2,3,2,2,1,0,0,0,1,2,3,3,3,2,1,0,0,0,0,0,1,0,0,0,0,0,0,0]},"rondella":{"cols":8,"rows":7,"pre":[],"pts":[1,1,2,2,2,2,1,1,1,2,3,3,2,2,3,1,2,3,3,3,3,3,2,2,3,2,2,2,2,2,2,2,2,3,3,3,3,3,3,2,1,3,3,3,3,3,2,2,1,1,2,3,3,2,1,1]},"millesime":{"cols":9,"rows":7,"pre":[],"pts":[2,1,1,2,2,1,3,2,1,2,1,1,2,3,3,3,3,1,1,2,3,3,3,3,1,3,1,1,1,2,3,3,3,3,2,1,1,1,2,2,3,2,1,1,2,2,1,2,1,1,2,1,2,3,2,3,3,2,1,2,2,2,3]},"atmosphere":{"cols":9,"rows":7,"pre":[],"pts":[3,2,3,2,3,3,3,3,2,3,2,3,3,3,3,1,2,2,3,1,3,3,3,3,2,1,1,2,2,3,3,3,2,2,1,1,1,2,2,2,1,1,1,1,1,2,2,2,1,1,1,1,1,1,1,2,2,1,2,2,1,2,1]},"clown":{"cols":8,"rows":7,"pre":[],"pts":[1,1,1,1,2,3,2,3,1,2,1,1,3,2,1,1,3,2,3,3,3,2,1,1,2,1,3,3,2,2,3,3,1,2,3,2,2,2,2,3,3,3,3,2,1,1,1,2,2,1,2,3,2,1,1,1]}};
 const BQ_LIST = [['urne', 'Composition Médicis'], ['rond', 'Bouquet Calice'], ['ovale', 'Étoile de mer'], ['rondella', 'Rondella'], ['millesime', 'Millésime'], ['atmosphere', 'Atmosphère'], ['clown', 'Clown']];
 const NAMES = ['Vous', 'Capucine', 'Basile', 'Héloïse'];
 const SKILL = { facile: 0.55, moyen: 0.72, expert: 0.88 };
-const LVLS = [['facile', 'Facile', 'Le bouquet est imprimé en pâle sur le plateau.'], ['moyen', 'Moyen', 'Plateau vide, mais le modèle du bouquet est affiché à côté.'], ['expert', 'Expert', 'Plateau vide, sans modèle. Bonne chance !']];
-const KEY = 'mm-fleuriste-partie2';   // grilles agrandies : les anciennes parties ne sont pas reprises
+const LVLS = [['facile', 'Facile', 'Gros morceaux, peu de cases. La photo reste visible en pâle sur le plateau.'], ['moyen', 'Moyen', 'Morceaux plus petits, plus de cases. La photo reste visible en pâle sur le plateau.'], ['expert', 'Expert', 'Petits morceaux, beaucoup de cases. La photo reste visible en pâle sur le plateau.']];
+const KEY = 'mm-fleuriste-partie3';   // grille selon le niveau : les anciennes parties ne sont pas reprises
 const $ = id => document.getElementById(id);
 const img = k => 'fleuriste/' + k + '.jpg';
 let cfg = { bq: 'urne', opp: 2, lvl: 'facile' };
@@ -181,6 +181,25 @@ $('bqs').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { cfg.b
 $('opps').onclick = e => { const b = e.target.closest('[data-n]'); if (b) { cfg.opp = +b.dataset.n; saveCfg(); drawSetup(); } };
 $('lvls').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { cfg.lvl = b.dataset.l; saveCfg(); drawSetup(); } };
 
+/* ---------- grille selon le niveau : Facile = gros morceaux, Moyen = moyens, Expert = petits ---------- */
+function gridFor(src, lv) {
+  const ar = src.cols / src.rows;
+  if (lv === 'expert') return Object.assign({}, src, { ar });
+  const cols = lv === 'facile' ? Math.max(4, Math.round(src.cols * 0.45)) : Math.max(5, Math.round(src.cols * 0.7));
+  const rows = Math.max(3, Math.round(cols * src.rows / src.cols));
+  const pre = [], p = [];
+  for (let i = 0; i < cols * rows; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    let n = 0, k = 0;
+    for (let sr = Math.floor(r * src.rows / rows); sr < Math.ceil((r + 1) * src.rows / rows); sr++)
+      for (let sc = Math.floor(c * src.cols / cols); sc < Math.ceil((c + 1) * src.cols / cols); sc++) { n++; if (src.pre.includes(sr * src.cols + sc)) k++; }
+    if (n && k / n > 0.6) pre.push(i);
+    const d = Math.max(Math.abs(r - (rows - 1) / 2) / (rows / 2), Math.abs(c - (cols - 1) / 2) / (cols / 2));
+    p.push(d < 0.4 ? 3 : d < 0.75 ? 2 : 1);
+  }
+  return Object.assign({}, src, { cols, rows, ar, pre, pts: p });
+}
+
 /* ---------- outils ---------- */
 const pts = id => Math.max(1, B.pts[id]);
 const flowers = n => '✿'.repeat(n) + ' ' + n;
@@ -194,11 +213,11 @@ const save = () => { try { if (S && !S.over) localStorage.setItem(KEY, JSON.stri
 /* ---------- partie ---------- */
 function start() {
   $('resumeMsg').hidden = true;
-  B = META[cfg.bq];
+  B = gridFor(META[cfg.bq], cfg.lvl);
   const total = B.cols * B.rows, ids = [];
   for (let i = 0; i < total; i++) if (!B.pre.includes(i)) ids.push(i);
-  const deck = shuffle(ids.concat(shuffle(ids.slice()).slice(0, Math.max(2, Math.round(ids.length * .12)))));
-  const HAND = Math.max(3, Math.min([0, 15, 12, 10][cfg.opp], Math.floor(deck.length * .8 / (cfg.opp + 1))));
+  const deck = shuffle(ids.concat(shuffle(ids.slice()).slice(0, Math.max(2, Math.round(ids.length * 10 / 56)))));
+  const HAND = Math.min(Math.floor((deck.length - 2) / (cfg.opp + 1)), Math.max(4, Math.round(deck.length * [0, 0.227, 0.182, 0.152][cfg.opp])));
   const players = [];
   for (let p = 0; p <= cfg.opp; p++) players.push({ name: NAMES[p], hand: deck.splice(0, HAND), ai: p > 0 });
   S = { bq: cfg.bq, lvl: cfg.lvl, deck, players, placed: Array(total).fill(false), turn: 0, sel: null, passes: 0, over: false, busy: false };
@@ -208,15 +227,15 @@ function start() {
   render(); save();
 }
 function show() {
-  B = META[S.bq];
+  B = gridFor(META[S.bq], S.lvl);
   $('setup').classList.add('hidden'); $('end').classList.add('hidden'); $('game').classList.remove('hidden');
   requestAnimationFrame(sizeBoard);
   const wrap = $('boardwrap');
-  wrap.style.aspectRatio = `${B.cols} / ${B.rows}`;
+  wrap.style.aspectRatio = `${B.ar}`;
   sizeBoard();
-  wrap.style.width = `min(100%, calc(68vh * ${B.cols / B.rows}))`;
-  $('ghost').style.backgroundImage = S.lvl === 'facile' ? `url(${img(S.bq)})` : 'none';
-  $('model').classList.toggle('hidden', S.lvl !== 'moyen');
+  wrap.style.width = `min(100%, calc(68vh * ${B.ar}))`;
+  $('ghost').style.backgroundImage = `url(${img(S.bq)})`;
+  $('model').classList.add('hidden');
   $('modelImg').src = img(S.bq);
   const b = $('board');
   b.style.gridTemplateColumns = `repeat(${B.cols}, minmax(0, 1fr))`;
@@ -232,7 +251,7 @@ function show() {
 function sizeBoard() {
   const wrap = $('boardwrap'); if (!B || !wrap) return;
   const w = wrap.getBoundingClientRect().width || wrap.parentNode.getBoundingClientRect().width - 20;
-  if (w > 0) wrap.style.height = Math.round(w * B.rows / B.cols) + 'px';
+  if (w > 0) wrap.style.height = Math.round(w / B.ar) + 'px';
 }
 window.addEventListener('resize', () => requestAnimationFrame(sizeBoard));
 function say(t, kind) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (kind ? ' ' + kind : ''); }
@@ -250,13 +269,17 @@ function render() {
   }
   $('players').innerHTML = S.players.map((p, i) => `<div class="pl${i === S.turn && !S.over ? ' turn' : ''}"><b>${p.name}</b> ${p.hand.length} carte${p.hand.length > 1 ? 's' : ''}</div>`).join('');
   const hand = $('hand'); hand.innerHTML = '';
+  const bw = $('board').clientWidth || 300, bh = $('board').clientHeight || 300;
+  const cw = bw / B.cols, ch = bh / B.rows, k0 = Math.min(1, 120 / Math.max(cw, ch));
+  const cardW = Math.max(64, Math.round(cw * k0)), cardH = Math.max(56, Math.round(ch * k0));
   S.players[0].hand.forEach((id, k) => {
     const v = pts(id), dead = isDead(id);
     const b = document.createElement('button');
     b.type = 'button'; b.className = `pc v${v}${dead ? ' dead' : ''}`;
     b.setAttribute('aria-pressed', S.sel === k ? 'true' : 'false');
     b.setAttribute('aria-label', `Carte de ${v} point${v > 1 ? 's' : ''}${dead ? ', déjà posée' : ''}`);
-    b.innerHTML = `<span class="ph" style="background-image:url(${img(S.bq)});background-size:${bgSize()};background-position:${bgPos(id)}"></span><span class="val v${v}">${flowers(v)}</span>` + (dead ? '<span class="tag">Déjà posée</span>' : '');
+    b.style.width = cardW + 'px'; b.style.height = (cardH + 20) + 'px';
+    b.innerHTML = `<span class="ph" style="height:${cardH}px;background-image:url(${img(S.bq)});background-size:${bgSize()};background-position:${bgPos(id)}"></span><span class="val v${v}">${flowers(v)}</span>` + (dead ? '<span class="tag">Déjà posée</span>' : '');
     b.addEventListener('click', () => pick(k));
     hand.appendChild(b);
   });
@@ -314,7 +337,7 @@ function endTurn() {
   if (S.passes >= S.players.length) return finish(null);
   S.turn = (S.turn + 1) % S.players.length;
   save();
-  if (S.players[S.turn].ai) { S.busy = true; render(); setTimeout(aiPlay, 1000); } else render();
+  if (S.players[S.turn].ai) { S.busy = true; render(); const g = S; setTimeout(() => { if (S === g && !S.over) aiPlay(); }, 1000); } else render();
 }
 function aiPlay() {
   if (!S || S.over) return;
