@@ -1103,7 +1103,7 @@ html:not(.catalogue-open) .mmPub{display:none}
     <section class="meuble" aria-label="La boîte à jeux">
       <div id="cabinetDrawers"></div>
     </section>
-    <p class="cabinetNote" id="cabinetNote">Touchez une famille de jeux pour voir ses jeux.</p>
+    <p class="cabinetNote" id="cabinetNote">Touchez un jeu pour y jouer. Le cœur le range dans « Mes jeux préférés », tout en haut.</p>
     <div class="shareRow">
       <button type="button" class="shareBtn" data-share="decouvrir"><span aria-hidden="true">📣</span> Faire découvrir le jeu à un ami</button>
       <button type="button" class="shareBtn" data-share="inviter"><span aria-hidden="true">🎲</span> Inviter un ami à jouer avec moi</button>
@@ -2443,7 +2443,7 @@ const CABINET = [
     { img: 'calcul', t: 'Calcul malin', s: 'Nombres et signes à placer', g: 'calcul', x: 29 } ] }
 ];
 /* ---------- Nouvel accueil (essai) : tous les jeux visibles, rangés par rubrique, sans tiroirs ---------- */
-const ESSAI = /[?&]essai\b/.test(location.search) || (() => { try { return localStorage.getItem('mm-accueil-liste') === '1'; } catch (e) { return false; } })();
+const ESSAI = true;   // l’accueil est la liste numérotée de tous les jeux (les tiroirs ne servent plus)
 const BYIMG = Object.fromEntries(CABINET.flatMap(d => d.kids ? d.kids : [d]).map(d => [d.img, d]));
 const RUBRIQUES = [
   { t: 'Mots et lettres', c: '#8a3b12', bg: '#fbe9de', d: 'Pour jouer avec les mots, l’orthographe et le vocabulaire.', g: [
