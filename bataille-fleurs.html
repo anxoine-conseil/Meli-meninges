@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>La bataille des fleurs (essai) – Méli-Méninges</title>
+<meta name="description" content="La bataille des fleurs : le jeu de bataille avec 40 cartes de fleurs illustrées, pour les petits et les grands. Gratuit, sans inscription.">
+<link rel="canonical" href="https://meli-meninges.fr/bataille-fleurs.html">
+<meta property="og:title" content="La bataille des fleurs – Méli-Méninges">
+<meta property="og:description" content="Le jeu de bataille avec 40 cartes de fleurs illustrées. Gratuit, sans inscription.">
+<meta property="og:image" content="https://meli-meninges.fr/partage-jeux.jpg">
+<title>La bataille des fleurs – Méli-Méninges</title>
 <style>
 @font-face { font-family:'Fraunces Cabinet'; src:url(fonts/fraunces-900.woff2) format('woff2'); font-weight:900; font-display:swap; }
 :root{--ink:#2b1d0e;--soft:#6e5a44;--paper:#fffaf0;--line:#ead9b8;--gold:#c99a2e;--brown:#6b4520;--green:#2f5d3a}
@@ -74,7 +78,7 @@ details summary{font-weight:800;cursor:pointer}
       <li>Celui qui n’a plus de cartes a perdu. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
     </ol>
   </details>
-  <p class="note">Version d’essai avec les premières cartes dessinées (30 cartes). Dessins : Jean-Louis Anxoine.</p>
+  <p class="note">40 cartes : 8 fleurs, de 1 (Narcisse) à 8 (Rose), chacune en 5 couleurs. Dessins : Jean-Louis Anxoine.</p>
 </div>
 <script>
 (() => {
@@ -87,7 +91,9 @@ const FLEURS = [
   { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
   { k: 'oeillet', n: 'Œillet', a: 'l’', f: 0, v: 4, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
   { k: 'jacinthe', n: 'Jacinthe', a: 'la ', f: 1, v: 6, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] }
+  { k: 'tulipe', n: 'Tulipe', a: 'la ', f: 1, v: 5, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
+  { k: 'rose', n: 'Rose', a: 'la ', f: 1, v: 8, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] }
 ];
 const FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
 const ALL = FLEURS.flatMap(f => f.c.map(c => ({ src: `cartes-fleurs/${f.k}-${c}.webp`, v: f.v, n: f.n + ' ' + (f.f ? FEM[c] || c : c), a: f.a, c })));
