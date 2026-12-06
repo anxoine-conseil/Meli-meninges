@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Le jeu des familles de fleurs : 8 familles de 5 couleurs à réunir, contre 1 à 3 adversaires. Des cartes illustrées pour les petits et les grands. Gratuit, sans inscription.">
+<link rel="canonical" href="https://meli-meninges.fr/familles-fleurs.html">
+<meta property="og:title" content="Le jeu des familles de fleurs – Méli-Méninges">
+<meta property="og:description" content="« Dans la famille Rose, je voudrais la bleue ! » Gratuit, sans inscription.">
+<meta property="og:image" content="https://meli-meninges.fr/partage-jeux.jpg">
+<title>Le jeu des familles de fleurs – Méli-Méninges</title>
+<style>
+@font-face { font-family:'Fraunces Cabinet'; src:url(fonts/fraunces-900.woff2) format('woff2'); font-weight:900; font-display:swap; }
+:root{--ink:#2b1d0e;--soft:#6e5a44;--paper:#fffaf0;--line:#ead9b8;--gold:#c99a2e;--brown:#6b4520;--green:#2f5d3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fbf6ea;border-radius:16px;color:var(--ink);font:17px/1.5 Sora,"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;padding:14px 12px 18px}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font:900 clamp(28px,7.5vw,40px)/1.05 'Fraunces Cabinet',Georgia,serif}
+h1 em{font-style:italic;color:#9a3412}
+.sub{margin:2px 0 0;color:var(--soft);font-size:15px}
+.panel{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:700 16px Sora,system-ui,sans-serif;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:6px 14px;min-height:46px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.chip:disabled{opacity:.4;cursor:default}
+.chip img{width:28px;height:42px;object-fit:cover;border-radius:4px}
+.lb{font-weight:800;color:var(--soft)}
+.opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.opp{display:flex;align-items:center;gap:10px;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.opp.turn{border-color:var(--brown);background:#fdf0d5}
+.opp .pile{position:relative;width:38px;height:57px;flex:none}
+.pile i{position:absolute;inset:0;border-radius:5px;background:#fffaf0 url(cartes-fleurs/dos-mini.webp) center/cover;box-shadow:0 2px 3px rgba(0,0,0,.3)}
+.pile i:nth-child(2){transform:translate(3px,-3px)}
+.pile.empty i{display:none}
+.opp small{display:block;color:var(--soft);font-size:14px}
+.msg{min-height:54px;font-size:17px;font-weight:700;line-height:1.35;padding:10px 14px;border-radius:14px;background:#fff;border:2px solid var(--line)}
+.msg.good{border-color:#2e8b57;background:#e6f3ea;color:#1f5a35}
+.msg.bad{border-color:#b3261e;background:#fdecea;color:#8e1b14}
+.msg.ask{border-color:var(--gold);background:#fff4d6;color:#7a4b00}
+.log{margin:0;padding:0 4px;list-style:none;font-size:14px;color:var(--soft)}
+.ask-box{display:flex;flex-direction:column;gap:10px}
+.btn{font:800 18px Sora,system-ui,sans-serif;border:0;border-radius:16px;min-height:58px;padding:0 18px;cursor:pointer;color:#fff;background:var(--brown);box-shadow:0 4px 0 #4a2e12;width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.alt{background:#fff;color:var(--brown);border:2px solid var(--gold);box-shadow:0 3px 0 #b8862f;min-height:46px;font-size:16px}
+.btn:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.hand{display:flex;flex-direction:column;gap:8px}
+.fam{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fam b{width:100%;font-size:15px}
+.fam b span{color:var(--soft);font-weight:600}
+.cd{width:62px;aspect-ratio:2/3;border-radius:7px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,.25);background:#fff}
+.cd img{width:100%;height:100%;object-fit:cover;display:block}
+.cd.new{box-shadow:0 0 0 4px #ffcf3f}
+.done{display:flex;flex-wrap:wrap;gap:6px}
+.done span{display:inline-flex;align-items:center;gap:6px;background:#e6f3ea;color:#1f5a35;border-radius:999px;padding:3px 10px 3px 4px;font-weight:700;font-size:14px}
+.done img{width:22px;height:33px;border-radius:3px;object-fit:cover}
+.end{background:var(--paper);border:3px solid var(--gold);border-radius:20px;padding:16px;text-align:center}
+.end img{height:110px}.end h2{margin:4px 0;font:900 28px 'Fraunces Cabinet',Georgia,serif}
+table{width:100%;border-collapse:collapse;margin:8px 0 12px}td{padding:6px;border-bottom:1px solid var(--line);text-align:left}td:last-child{text-align:right}
+details{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-size:16px}
+details summary{font-weight:800;cursor:pointer}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><h1>Les familles de <em>fleurs</em></h1><p class="sub">« Dans la famille Rose, je voudrais la bleue ! » Réunissez les 5 couleurs d’une fleur.</p></div>
+  <div class="chips"><span class="lb">Adversaires :</span><button class="chip" data-opp="1" type="button">1</button><button class="chip" data-opp="2" type="button">2</button><button class="chip" data-opp="3" type="button">3</button><button class="chip" id="again" type="button" style="margin-left:auto">Nouvelle partie</button></div>
+
+  <div class="opps" id="opps"></div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  <ul class="log" id="log"></ul>
+
+  <section class="panel ask-box" id="askBox">
+    <div><span class="lb">1. À qui demander ?</span><div class="chips" id="who" style="margin-top:6px"></div></div>
+    <div><span class="lb">2. Dans quelle famille ?</span><div class="chips" id="fams" style="margin-top:6px"></div></div>
+    <div><span class="lb">3. Quelle couleur ?</span><div class="chips" id="cols" style="margin-top:6px"></div></div>
+    <button class="btn" id="askBtn" type="button" disabled>Demander</button>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="lb">Votre main</span><span id="info" style="font-size:14px;color:var(--soft)"></span></div>
+    <div class="hand" id="hand" style="margin-top:8px"></div>
+    <div style="margin-top:10px"><span class="lb">Vos familles complètes</span><div class="done" id="mine" style="margin-top:6px"></div></div>
+  </section>
+
+  <div class="end hidden" id="end"><img id="endImg" src="mascotte/eureka.png" alt=""><h2 id="endT"></h2><table id="endTab"></table><button class="btn" id="again2" type="button">Rejouer</button></div>
+
+  <details><summary>📖 La règle du jeu</summary>
+    <p style="margin:8px 0 4px"><b>Le but :</b> réunir le plus de familles. Une famille, c’est une fleur dans ses 5 couleurs : rouge, jaune, verte, bleue et violette. Il y a 8 familles : Narcisse, Anémone, Gerbera, Œillet, Tulipe, Jacinthe, Pivoine et Rose.</p>
+    <ol>
+      <li>Chacun reçoit des cartes, le reste fait la pioche.</li>
+      <li>À votre tour, demandez une carte à un joueur : choisissez le joueur, la famille, puis la couleur. Vous ne pouvez demander que dans une famille dont vous avez déjà au moins une carte.</li>
+      <li>S’il a la carte, il vous la donne et <b>vous rejouez</b>.</li>
+      <li>Sinon, il répond « <b>Pioche !</b> ». Vous piochez une carte. Si c’est justement celle que vous demandiez, c’est « Bonne pioche ! » et vous rejouez. Sinon, c’est au joueur suivant.</li>
+      <li>Dès qu’un joueur a les 5 couleurs d’une fleur, il pose sa famille.</li>
+      <li>Quand les 8 familles sont posées, celui qui en a le plus a gagné.</li>
+    </ol>
+    <p style="margin:6px 0 0">💡 Écoutez bien les questions des autres : si Capucine demande une Rose, c’est qu’elle en a une !</p>
+  </details>
+  <p class="sub" style="text-align:center;font-size:13px">40 cartes : 8 fleurs en 5 couleurs. Dessins : Jean-Louis Anxoine.</p>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const FLEURS = [
+  { k: 'narcisse', n: 'Narcisse', f: 0 }, { k: 'anemone', n: 'Anémone', f: 1 }, { k: 'gerbera', n: 'Gerbera', f: 0 }, { k: 'oeillet', n: 'Œillet', f: 0 },
+  { k: 'tulipe', n: 'Tulipe', f: 1 }, { k: 'jacinthe', n: 'Jacinthe', f: 1 }, { k: 'pivoine', n: 'Pivoine', f: 1 }, { k: 'rose', n: 'Rose', f: 1 }
+];
+const COULS = ['rouge', 'jaune', 'vert', 'bleu', 'violet'];
+const FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
+const SW = { rouge: '#d63a2f', jaune: '#f4c20d', vert: '#7cc22e', bleu: '#2457d6', violet: '#9b3fc9' };
+const src = (f, c) => `cartes-fleurs/${FLEURS[f].k}-${c}.webp`;
+const col = (f, c) => FLEURS[f].f ? (FEM[c] || c) : c;            // couleur accordée
+const art = f => /^[AEIOUÉŒ]/.test(FLEURS[f].n) ? 'l’' : FLEURS[f].f ? 'la ' : 'le ';
+const nomC = (f, c) => `${art(f)}${FLEURS[f].n} ${col(f, c)}`;
+const NOMS = ['Vous', 'Monsieur Méninge', 'Capucine', 'Basile'];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+let nOpp = 1; try { nOpp = +localStorage.getItem('mm-familles-adv') || 1; } catch (e) {}
+let P, deck, turn, busy, over, sel, memo, logL, newCard, nope;
+
+function newGame() {
+  deck = shuffle(FLEURS.flatMap((_, f) => COULS.map(c => ({ f, c }))));
+  const n = nOpp + 1, per = n === 2 ? 7 : 6;
+  P = NOMS.slice(0, n).map(name => ({ name, hand: deck.splice(0, per), fams: [] }));
+  memo = P.map(() => new Set()); nope = new Set();   // nope : « tel joueur n’a pas telle carte »   // familles que chaque joueur a déjà demandées (donc qu’il possède)
+  turn = 0; busy = false; over = false; sel = { who: n === 2 ? 1 : null, f: null, c: null }; logL = []; newCard = null;
+  document.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.opp === nOpp));
+  $('end').classList.add('hidden');
+  P.forEach((_, i) => layDown(i, true));
+  say('À vous de commencer : choisissez à qui demander, la famille, puis la couleur.');
+  render();
+}
+function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (k ? ' ' + k : ''); }
+function log(t) { logL.unshift(t); logL = logL.slice(0, 3); $('log').innerHTML = logL.map(x => `<li>· ${x}</li>`).join(''); }
+const has = (i, f, c) => P[i].hand.findIndex(x => x.f === f && (c == null || x.c === c));
+function layDown(i, quiet) {
+  for (let f = 0; f < FLEURS.length; f++) {
+    if (P[i].hand.filter(x => x.f === f).length === 5) {
+      P[i].hand = P[i].hand.filter(x => x.f !== f); P[i].fams.push(f);
+      if (!quiet) log(`${i === 0 ? 'Vous posez' : P[i].name + ' pose'} la famille ${FLEURS[f].n} !`);
+      P.forEach((_, j) => memo[j].delete(f));
+    }
+  }
+}
+const forget = i => { [...nope].forEach(x => { if (x.startsWith(i + '|')) nope.delete(x); }); };
+const totalFams = () => P.reduce((s, p) => s + p.fams.length, 0);
+
+/* ---------- affichage ---------- */
+function render() {
+  $('opps').innerHTML = P.slice(1).map((p, k) => `<div class="opp${turn === k + 1 && !over ? ' turn' : ''}"><div class="pile${p.hand.length ? '' : ' empty'}"><i></i><i></i></div><div><b>${p.name}</b><small>${p.hand.length} carte${p.hand.length > 1 ? 's' : ''} · ${p.fams.length} famille${p.fams.length > 1 ? 's' : ''}</small></div></div>`).join('');
+  const me = P[0];
+  const groups = FLEURS.map((F, f) => ({ f, cards: me.hand.filter(x => x.f === f).sort((a, b) => COULS.indexOf(a.c) - COULS.indexOf(b.c)) })).filter(g => g.cards.length);
+  $('hand').innerHTML = groups.length ? groups.map(g => `<div class="fam"><b>${FLEURS[g.f].n} <span>${g.cards.length} / 5</span></b>${g.cards.map(x => `<div class="cd${newCard && newCard.f === x.f && newCard.c === x.c ? ' new' : ''}"><img src="${src(x.f, x.c)}" alt="${nomC(x.f, x.c)}"></div>`).join('')}</div>`).join('') : '<p style="margin:0;color:var(--soft)">Vous n’avez plus de cartes en main.</p>';
+  $('mine').innerHTML = me.fams.length ? me.fams.map(f => `<span><img src="${src(f, 'rouge')}" alt="">${FLEURS[f].n}</span>`).join('') : '<span style="background:none;color:var(--soft);font-weight:600">Aucune pour l’instant</span>';
+  $('info').textContent = `Pioche : ${deck.length} carte${deck.length > 1 ? 's' : ''}`;
+  // zone de demande
+  const myTurn = turn === 0 && !over && !busy;
+  $('askBox').classList.toggle('hidden', !myTurn || !me.hand.length);
+  if (myTurn && me.hand.length) {
+    const others = P.map((_, i) => i).filter(i => i && P[i].hand.length);
+    if (sel.who != null && !others.includes(sel.who)) sel.who = null;
+    if (sel.who == null && others.length === 1) sel.who = others[0];
+    $('who').innerHTML = others.map(i => `<button class="chip" type="button" data-w="${i}" aria-pressed="${sel.who === i}">${P[i].name}</button>`).join('');
+    const myF = [...new Set(me.hand.map(x => x.f))].sort((a, b) => a - b);
+    if (!myF.includes(sel.f)) { sel.f = null; sel.c = null; }
+    $('fams').innerHTML = myF.map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${sel.f === f}"><img src="${src(f, me.hand.find(x => x.f === f).c)}" alt="">${FLEURS[f].n}</button>`).join('');
+    if (sel.f == null) $('cols').innerHTML = '<span style="color:var(--soft);font-size:15px">Choisissez d’abord une famille.</span>';
+    else {
+      const owned = me.hand.filter(x => x.f === sel.f).map(x => x.c);
+      if (owned.includes(sel.c)) sel.c = null;
+      $('cols').innerHTML = COULS.map(c => `<button class="chip" type="button" data-c="${c}" aria-pressed="${sel.c === c}" ${owned.includes(c) ? 'disabled title="Vous l’avez déjà"' : ''}><i style="width:18px;height:18px;border-radius:50%;background:${SW[c]};display:inline-block"></i>${cap(col(sel.f, c))}</button>`).join('');
+    }
+    $('askBtn').disabled = sel.who == null || sel.f == null || sel.c == null;
+    $('askBtn').textContent = sel.who != null && sel.f != null && sel.c != null ? `${P[sel.who].name}, dans la famille ${FLEURS[sel.f].n}, je voudrais ${FLEURS[sel.f].f ? 'la' : 'le'} ${col(sel.f, sel.c)} !` : 'Demander';
+  }
+}
+$('who').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { sel.who = +b.dataset.w; render(); } };
+$('fams').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { sel.f = +b.dataset.f; sel.c = null; render(); } };
+$('cols').onclick = e => { const b = e.target.closest('[data-c]'); if (b && !b.disabled) { sel.c = b.dataset.c; render(); } };
+
+/* ---------- une demande ---------- */
+// renvoie vrai si le joueur rejoue
+function ask(i, j, f, c) {
+  memo[i].add(f);
+  const k = has(j, f, c), q = i === 0 ? `Vous demandez à ${P[j].name} ${nomC(f, c)}` : j === 0 ? `${P[i].name} vous demande ${nomC(f, c)}` : `${P[i].name} demande à ${P[j].name} ${nomC(f, c)}`;
+  if (k >= 0) {
+    const card = P[j].hand.splice(k, 1)[0]; P[i].hand.push(card); forget(i);
+    if (i === 0) { newCard = card; say(`${P[j].name} vous donne ${nomC(f, c)} ! Vous rejouez.`, 'good'); }
+    else if (j === 0) say(`${P[i].name} vous demande ${nomC(f, c)}… Vous l’aviez : vous la lui donnez.`, 'bad');
+    else say(`${P[i].name} demande ${nomC(f, c)} à ${P[j].name}, qui la lui donne.`, 'ask');
+    log(`${q} : donnée.`);
+    layDown(i); return true;
+  }
+  let msgP = j === 0 ? `${P[i].name} vous demande ${nomC(f, c)}. Vous ne l’avez pas : « Pioche ! »` : i === 0 ? `${P[j].name} n’a pas ${nomC(f, c)} : « Pioche ! »` : `${P[i].name} demande ${nomC(f, c)} à ${P[j].name} : « Pioche ! »`;
+  nope.add(`${j}|${f}|${c}`);
+  if (deck.length) {
+    const card = deck.pop(); P[i].hand.push(card); forget(i);
+    const bonne = card.f === f && card.c === c;
+    if (i === 0) { newCard = card; msgP += bonne ? ' Bonne pioche, c’est justement elle ! Vous rejouez.' : ` Vous piochez ${nomC(card.f, card.c)}.`; }
+    else if (bonne) msgP += ' Bonne pioche !';
+    log(`${q} : pioche${bonne ? ' (bonne pioche !)' : ''}.`);
+    say(msgP, i === 0 ? (bonne ? 'good' : 'bad') : 'ask');
+    layDown(i); return bonne;
+  }
+  log(`${q} : pioche vide.`); say(msgP + ' La pioche est vide.', i === 0 ? 'bad' : 'ask');
+  return false;
+}
+$('askBtn').onclick = () => {
+  if (turn !== 0 || busy || over || sel.who == null || sel.f == null || sel.c == null) return;
+  newCard = null;
+  const again = ask(0, sel.who, sel.f, sel.c);
+  sel.c = null;
+  next(again);
+};
+function next(again) {
+  render();
+  if (totalFams() === FLEURS.length) return finish();
+  if (!again) {
+    // joueur suivant qui a encore des cartes (ou qui peut piocher)
+    let t = turn;
+    for (let s = 0; s < P.length; s++) { t = (t + 1) % P.length; if (P[t].hand.length || deck.length) break; }
+    turn = t;
+  }
+  const p = P[turn];
+  if (!p.hand.length) {
+    if (!deck.length) { if (P.every(x => !x.hand.length)) return finish(); turn = (turn + 1) % P.length; return next(true); }
+    const card = deck.pop(); p.hand.push(card); log(`${turn === 0 ? 'Vous n’aviez plus de cartes : vous piochez' : p.name + ' n’a plus de cartes et pioche'}.`);
+    if (turn === 0) newCard = card;
+    layDown(turn);
+  }
+  render();
+  if (turn !== 0) { busy = true; render(); setTimeout(aiTurn, 1500); }
+  else if (!again) say((P[0].hand.length ? 'À vous ! ' : '') + ($('msg').textContent || ''), $('msg').className.replace('msg', '').trim());
+}
+function aiTurn() {
+  busy = false;
+  if (over) return;
+  const i = turn, me = P[i];
+  if (!me.hand.length) return next(false);
+  // famille où il a le plus de cartes
+  const cnt = {}; me.hand.forEach(x => cnt[x.f] = (cnt[x.f] || 0) + 1);
+  const fams = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || Math.random() - .5);
+  let f = fams[0];
+  const others = P.map((_, j) => j).filter(j => j !== i && P[j].hand.length);
+  if (!others.length) return next(false);
+  // la mémoire : un joueur qui a demandé cette famille en a forcément
+  let target = others.find(j => memo[j].has(f));
+  if (target == null) { const ff = fams.find(x => others.some(j => memo[j].has(x))); if (ff != null && Math.random() < .6) { f = ff; target = others.find(j => memo[j].has(f)); } }
+  if (target == null) target = others[Math.random() * others.length | 0];
+  let missing = COULS.filter(c => !me.hand.some(x => x.f === f && x.c === c));
+  // ne pas redemander une carte à quelqu’un qui a déjà dit « Pioche ! » pour elle
+  let ok = missing.filter(c => !nope.has(`${target}|${f}|${c}`));
+  if (!ok.length) {
+    const pairs = [];
+    fams.forEach(ff => COULS.filter(c => !me.hand.some(x => x.f === ff && x.c === c)).forEach(c => others.forEach(j => { if (!nope.has(`${j}|${ff}|${c}`)) pairs.push([ff, c, j]); })));
+    if (pairs.length) { const pr = pairs[Math.random() * pairs.length | 0]; f = pr[0]; target = pr[2]; ok = [pr[1]]; } else ok = missing;
+  }
+  const c = ok[Math.random() * ok.length | 0];
+  const again = ask(i, target, f, c);
+  next(again);
+}
+function finish() {
+  over = true; busy = false; render();
+  const rank = P.map((p, i) => i).sort((a, b) => P[b].fams.length - P[a].fams.length);
+  const top = P[rank[0]].fams.length, firsts = rank.filter(i => P[i].fams.length === top);
+  $('endTab').innerHTML = rank.map(i => `<tr><td>${P[i].name}</td><td>${P[i].fams.length} famille${P[i].fams.length > 1 ? 's' : ''}</td></tr>`).join('');
+  if (firsts.length > 1) { $('endImg').src = firsts.includes(0) ? 'mascotte/eureka.png' : 'mascotte/puzzle.png'; $('endT').textContent = 'Égalité !'; }
+  else if (firsts[0] === 0) { $('endImg').src = 'mascotte/eureka.png'; $('endT').textContent = 'Bravo, vous avez gagné !'; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
+  else { $('endImg').src = 'mascotte/puzzle.png'; $('endT').textContent = `${P[firsts[0]].name} gagne !`; }
+  say('Les 8 familles sont posées : la partie est finie.');
+  $('end').classList.remove('hidden'); $('end').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+document.querySelectorAll('[data-opp]').forEach(b => b.onclick = () => { nOpp = +b.dataset.opp; try { localStorage.setItem('mm-familles-adv', nOpp); } catch (e) {} newGame(); });
+$('again').onclick = newGame; $('again2').onclick = () => { newGame(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+FLEURS.forEach((_, f) => COULS.forEach(c => { const im = new Image(); im.src = src(f, c); }));
+newGame();
+})();
+</script>
+<script src="retour-accueil.js"></script>
+</body>
+</html>

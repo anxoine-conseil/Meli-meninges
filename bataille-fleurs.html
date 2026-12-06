@@ -80,7 +80,7 @@ details summary{font-weight:800;cursor:pointer}
     <ol>
       <li>Toutes les cartes sont partagées entre les joueurs : de 2 à 4 joueurs, avec 1 jeu (40 cartes) ou 2 jeux mélangés (80 cartes). À 3 ou 4 joueurs, 2 jeux font des parties plus longues.</li>
       <li>Chacun retourne la carte du dessus de son paquet. <b>Le plus grand chiffre gagne</b> et ramasse toutes les cartes retournées. La couleur de la fleur ne compte pas.</li>
-      <li>Si plusieurs joueurs ont le plus grand chiffre, c’est la <b>bataille !</b> Eux seuls posent une carte cachée, puis une carte visible. Le plus grand chiffre ramasse tout le tas.</li>
+      <li>Si plusieurs joueurs ont le plus grand chiffre, c’est la <b>bataille !</b> Eux seuls posent une carte cachée, puis une carte visible. Le plus grand chiffre ramasse tout le tas. Si c’est encore égal, on refait une bataille : c’est ainsi qu’on peut gagner 10 cartes ou plus d’un coup.</li>
       <li>Un joueur qui n’a plus de cartes est éliminé. Le dernier qui a des cartes gagne. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
     </ol>
   </details>
@@ -104,7 +104,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.r
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let cfg = { opp: 1, deck: 1, len: 15 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('mm-bataille-choix') || '{}')); } catch (e) {}
-let P, pot, fight, tours, over, autoT = null, busy = false;
+let P, pot, fight, tours, over, autoT = null, busy = false, nbWar = 0;
 
 function chips() {
   document.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.opp === cfg.opp));
@@ -121,7 +121,7 @@ function newGame() {
   const d = shuffle(Array.from({ length: cfg.deck }, () => ONE).flat().map(c => ({ ...c })));
   d.length -= d.length % n;
   P = NOMS.slice(0, n).map((name, i) => ({ name, cards: d.filter((_, j) => j % n === i), out: false }));
-  pot = []; fight = null; tours = 0; over = false; busy = false;
+  pot = []; fight = null; tours = 0; over = false; busy = false; nbWar = 0;
   const t = $('table'); t.className = 'table n' + n;
   // les adversaires en haut, vous en dernier (en bas à droite)
   const order = [...P.keys()].slice(1).concat(0);
@@ -168,7 +168,7 @@ function reveal(who) {
   who.forEach(i => { const c = P[i].cards.shift(); pot.push(c); shown[i] = c; setCard(i, c); });
   const max = Math.max(...who.map(i => shown[i].v)), best = who.filter(i => shown[i].v === max);
   if (best.length > 1) {
-    fight = best;
+    fight = best; nbWar++;
     const noms = best.map(i => i === 0 ? 'vous' : P[i].name);
     say(`${max} contre ${max} : BATAILLE entre ${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]} ! Touchez encore pour continuer.`, 'war');
     $('go').textContent = best.includes(0) ? 'Bataille ! Continuer' : 'Regarder la bataille';
@@ -182,8 +182,11 @@ function win(w, c, extra) {
   P[w].cards.push(...shuffle(pot.splice(0)));
   $('card' + w).classList.add('win');
   tours++;
-  if (w === 0) say(`${extra ? extra + ' ' : ''}Votre ${c.n} (${c.v}) est la plus forte : vous gagnez ${n} cartes !`, 'good');
-  else say(`${extra ? extra + ' ' : ''}${cap(c.a)}${c.n} (${c.v}) de ${P[w].name} gagne le tour : ${n} cartes pour ${w === 1 ? 'lui' : w === 2 ? 'elle' : 'lui'}.`, 'bad');
+  // expliquer d’où viennent les cartes quand il y a eu une ou plusieurs batailles
+  const why = nbWar ? ` Ce sont toutes les cartes posées sur la table : ${P.length > 2 ? 'les cartes retournées par chacun, ' : 'les 2 premières, '}puis ${nbWar > 1 ? nbWar + ' batailles de suite' : 'la bataille'} (une cachée et une visible par joueur).` : '';
+  nbWar = 0;
+  if (w === 0) say(`${extra ? extra + ' ' : ''}Votre ${c.n} (${c.v}) est la plus forte : vous gagnez ${n} cartes !${why}`, 'good');
+  else say(`${extra ? extra + ' ' : ''}${cap(c.a)}${c.n} (${c.v}) de ${P[w].name} gagne le tour : ${n} cartes pour ${w === 1 ? 'lui' : w === 2 ? 'elle' : 'lui'}.${why}`, 'bad');
   endRound();
 }
 function endRound() {
