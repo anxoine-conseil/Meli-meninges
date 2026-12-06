@@ -210,8 +210,10 @@ function start() {
 function show() {
   B = META[S.bq];
   $('setup').classList.add('hidden'); $('end').classList.add('hidden'); $('game').classList.remove('hidden');
+  requestAnimationFrame(sizeBoard);
   const wrap = $('boardwrap');
   wrap.style.aspectRatio = `${B.cols} / ${B.rows}`;
+  sizeBoard();
   wrap.style.width = `min(100%, calc(68vh * ${B.cols / B.rows}))`;
   $('ghost').style.backgroundImage = S.lvl === 'facile' ? `url(${img(S.bq)})` : 'none';
   $('model').classList.toggle('hidden', S.lvl !== 'moyen');
@@ -226,6 +228,13 @@ function show() {
     c.addEventListener('click', () => tapCell(i)); b.appendChild(c);
   }
 }
+// hauteur du plateau calculée ici : les anciens iPad et iPhone ne connaissent pas « aspect-ratio »
+function sizeBoard() {
+  const wrap = $('boardwrap'); if (!B || !wrap) return;
+  const w = wrap.getBoundingClientRect().width || wrap.parentNode.getBoundingClientRect().width - 20;
+  if (w > 0) wrap.style.height = Math.round(w * B.rows / B.cols) + 'px';
+}
+window.addEventListener('resize', () => requestAnimationFrame(sizeBoard));
 function say(t, kind) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 
 function render() {
