@@ -996,6 +996,13 @@ html.game-open h2.huge { font-size:clamp(22px,5.5vw,30px) !important; margin:0 0
 .meuble { position:relative; padding:14px 12px 16px; border-radius:22px; background:#c9955a url(matieres/bois-chene.jpg) center/420px; box-shadow:inset 0 0 0 3px rgba(255,235,200,.35), inset 0 -10px 20px rgba(60,30,5,.35), 0 10px 24px rgba(70,40,10,.28); }
 .meuble::before { content:""; position:absolute; inset:7px; border-radius:16px; box-shadow:inset 0 3px 10px rgba(60,30,5,.45); pointer-events:none; }
 #cabinetDrawers { position:relative; display:grid; gap:9px; }
+.rubNav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.rubNav a { display:flex; justify-content:space-between; align-items:center; gap:6px; min-height:48px; padding:6px 12px; border-radius:12px; color:#fff; text-decoration:none; font:700 15px/1.2 Sora,system-ui,sans-serif; box-shadow:0 2px 0 rgba(0,0,0,.25); }
+.rubNav a span { background:#fff; border-radius:999px; padding:1px 8px; font-size:13px; }
+.rubH { margin:10px 0 0; padding:10px 14px; border-radius:14px; font:800 20px/1.2 Sora,system-ui,sans-serif; scroll-margin-top:12px; box-shadow:0 2px 0 rgba(0,0,0,.18); }
+.rubH span { font-weight:600; font-size:15px; }
+.rubH small { display:block; margin-top:2px; font:600 14px/1.35 Sora,system-ui,sans-serif; color:#4a3a28; }
+.tiroir .tPl { font:700 13px/1.3 Sora,system-ui,sans-serif; }
 .tiroir { position:relative; display:grid; grid-template-columns:96px minmax(0,1fr) auto; align-items:center; gap:12px; width:100%; min-height:78px; padding:7px 12px 7px 8px; border:0; border-radius:15px; background:#fbe8bb; color:#1f1a14; text-align:left; text-decoration:none; font:inherit; cursor:pointer; box-shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 -2px 0 rgba(150,100,40,.25) inset, 0 3px 6px rgba(50,25,5,.35); transition:transform .12s ease, box-shadow .12s ease; }
 .tiroir:hover { transform:translateY(-1px); box-shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 -2px 0 rgba(150,100,40,.25) inset, 0 6px 10px rgba(50,25,5,.35); }
 .tiroir:active { transform:translateY(1px); }
@@ -2438,6 +2445,34 @@ const CABINET = [
     { img: 'prov', t: 'Proverbes', s: 'Remettre les phrases dans l’ordre', g: 'mots', x: 29 },
     { img: 'calcul', t: 'Calcul malin', s: 'Nombres et signes à placer', g: 'calcul', x: 29 } ] }
 ];
+/* ---------- Nouvel accueil (essai) : tous les jeux visibles, rangés par rubrique, sans tiroirs ---------- */
+const ESSAI = /[?&]essai\b/.test(location.search) || (() => { try { return localStorage.getItem('mm-accueil-liste') === '1'; } catch (e) { return false; } })();
+const BYIMG = Object.fromEntries(CABINET.flatMap(d => d.kids ? d.kids : [d]).map(d => [d.img, d]));
+const RUBRIQUES = [
+  { t: 'Mots et lettres', c: '#8a3b12', bg: '#fbe9de', d: 'Pour jouer avec les mots, l’orthographe et le vocabulaire.', g: [
+    ['img', 'Une image facile pour chaque lettre de l’alphabet', 'Seul · dès 4 ans'], ['mc', 'Une nouvelle grille de mots croisés à chaque partie', 'Seul'],
+    ['mel', 'Retrouver les mots cachés dans la grille', 'Seul'], ['mct', 'Placer des mots avec 7 lettres, comme au Scrabble', 'Contre l’ordinateur'],
+    ['pen', 'Deviner le mot caché, lettre par lettre', '1 à 4 joueurs'], ['prov', 'Remettre les mots des proverbes dans l’ordre', 'Seul'] ] },
+  { t: 'Chiffres et logique', c: '#1f4f7a', bg: '#e3eef8', d: 'Pour réfléchir, compter et trouver la bonne astuce.', g: [
+    ['sdk', 'Remplir la grille de chiffres, de 4×4 à 9×9', 'Seul'], ['calcul', 'Placer les nombres et les signes pour tomber juste', 'Seul'],
+    ['chn', 'Un seul chemin qui relie les nombres dans l’ordre', 'Seul'], ['tq', 'Faire glisser les carrés pour refaire l’image', 'Seul'],
+    ['bri', 'Ranger les briques qui tombent pour faire des lignes', 'Seul'], ['form', 'Bâtir un mur bloc par bloc, sans trou', 'Seul'],
+    ['meca', 'Monter un vélo, une voiture, une cafetière, pièce par pièce', 'Seul'] ] },
+  { t: 'Jeux de cartes', c: '#9b1d3a', bg: '#fbe4e9', d: 'Les grands classiques, et deux jeux de fleurs pour les petits.', g: [
+    ['belote', 'À quatre, avec un partenaire, contre l’ordinateur', 'Vous + 3 joueurs'], ['tarot', 'À quatre : garde, chien et petit au bout', 'Vous + 3 joueurs'],
+    ['reu', 'Des jeux de cartes pour jouer seul, comme la Patience', 'Seul'], ['bfl', 'La plus grande carte gagne : idéal avec les enfants', '2 à 4 joueurs'],
+    ['ffl', '« Dans la famille Rose, je voudrais la bleue ! »', '2 à 4 joueurs'] ] },
+  { t: 'Jeux de plateau', c: '#2f5d3a', bg: '#e4f1e6', d: 'Échecs, dames, dominos… contre l’ordinateur ou en famille.', g: [
+    ['ech', 'Quatre niveaux contre l’ordinateur, ou à deux', '1 ou 2 joueurs'], ['dam', 'Contre Monsieur Méninge, ou à deux sur le même écran', '1 ou 2 joueurs'],
+    ['dom', 'Poser les dominos : les mêmes points côte à côte', 'Seul'], ['bat', 'Trouver et couler la flotte adverse', 'Contre l’ordinateur'],
+    ['loto', 'Le loto en famille : chacun joue sur son téléphone', '2 à 30 joueurs'] ] },
+  { t: 'Puzzles et images', c: '#5b3590', bg: '#efe7f8', d: 'Reconstituer de vraies photos, morceau par morceau.', g: [
+    ['photos', 'Maison, plage, ferme, métiers… de 6 à 36 pièces', 'Seul'], ['flr', 'Reconstituer un vrai bouquet avant les autres', 'Contre 1 à 3 adversaires'] ] },
+  { t: 'La France et la culture', c: '#7a5a08', bg: '#f6efd9', d: 'Géographie, vins et cuisine de nos régions.', g: [
+    ['dep', 'Trouver tous les départements voisins', 'Seul'], ['cel', 'Placer chaque nom au bon endroit sur la carte', 'Seul'],
+    ['cav', 'Cépages et appellations des vignobles', 'Seul'], ['cuisine', 'Recettes, spécialités et fromages de nos régions', 'Seul'] ] }
+].map(r => ({ ...r, g: r.g.map(([img, s, pl]) => ({ ...BYIMG[img], s, pl, c: r.c })) }));
+const FLAT = RUBRIQUES.flatMap(r => r.g);
 let openDrawer = null;
 /* ---------- Mes jeux préférés : cœurs, dernier jeu joué, scores gardés ---------- */
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z"/></svg>';
@@ -2458,7 +2493,7 @@ function whenPlayed(k) {
 }
 function memo(k) {   // ce que le jeu a gardé en mémoire : partie interrompue, record ou score
   const sign = n => (n > 0 ? '+' : '') + n;
-  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie', ech: 'mm-echecs-partie', mct: 'mm-mct-partie', mc: 'mm-mc-partie', chn: 'mm-chemin-partie', flr: 'mm-fleuriste-partie' }[k];
+  const enCours = { sdk: 'mm-sdk-partie', mel: 'mm_mel_partie', 'tarot.html': 'mm-tarot-donne', 'belote.html': 'mm-belote-donne', bri: 'mm-briques-partie', ech: 'mm-echecs-partie', mct: 'mm-mct-partie', mc: 'mm-mc-partie', chn: 'mm-chemin-partie', flr: 'mm-fleuriste-partie2' }[k];
   if (enCours) { const r = readLS(enCours, null); if (r) return k === 'bri' && r.score != null ? `Partie en cours (${r.score} points) : elle vous attend` : (k === 'tarot.html' || k === 'belote.html' ? 'Donne en cours : elle vous attend' : k === 'ech' || k === 'mct' ? 'Partie en cours : elle vous attend' : 'Grille en cours : elle vous attend'); }
   if (k === 'tarot.html') { const t = readLS('mm-tarot', null); if (t && t.history && t.history.length) return `Votre total : ${sign(t.totals[0])}`; }
   if (k === 'belote.html') { const t = readLS('mm-belote', null); if (t && t.history && t.history.length) return `Partie : Nous ${t.totals[0]} · Eux ${t.totals[1]}`; }
@@ -2491,7 +2526,7 @@ function drawerHtml(d, i, extra = '') {
   const go = `<span class="tGo">${CHEV}</span>`;
   const inner = extra === ' back'
     ? `${go}<span class="tTx"><b>${esc(d.t)}</b><small>${esc(d.s)}</small></span>`
-    : `${ic}<span class="tTx"><b>${esc(d.t)}</b>${d.s ? `<small>${esc(d.s)}</small>` : ''}${mem ? `<span class="tMem">${esc(mem)}</span>` : ''}${nb}</span><span class="tEnd">${go}</span>`;
+    : `${ic}<span class="tTx"><b>${esc(d.t)}</b>${d.s ? `<small>${esc(d.s)}</small>` : ''}${d.pl ? `<span class="tPl" style="color:${d.c}">${esc(d.pl)}</span>` : ''}${mem ? `<span class="tMem">${esc(mem)}</span>` : ''}${nb}</span><span class="tEnd">${go}</span>`;
   const cls = extra === ' mem' ? '' : extra;
   if (d.href) return `<a class="tiroir" href="${d.href}" data-k="${d.href}">${inner}</a>`;
   return `<button type="button" class="tiroir${cls}" data-i="${i}">${inner}</button>`;
@@ -2507,6 +2542,13 @@ function renderDrawers() {
     return;
   }
   const group = CABINET.find(d => d.id === openDrawer);
+  if (!group && ESSAI) {
+    let k = 0;
+    box.innerHTML = `<nav class="rubNav" aria-label="Les rubriques">${RUBRIQUES.map((r, i) => `<a href="#rub${i}" style="background:${r.c}">${esc(r.t)}<span style="color:${r.c}">${r.g.length}</span></a>`).join('')}</nav>` + favDrawerHtml() +
+      RUBRIQUES.map((r, i) => `<h2 class="rubH" id="rub${i}" style="background:${r.bg};color:${r.c}">${esc(r.t)} <span>· ${r.g.length} jeux</span><small>${esc(r.d)}</small></h2>` + r.g.map(d => withHeart(drawerHtml(d, k++), d)).join('')).join('');
+    $('cabinetNote').textContent = 'Tous les jeux sont là, rangés par rubrique. Touchez un jeu pour y jouer. Le cœur l’ajoute à « Mes jeux préférés ».';
+    return;
+  }
   if (!group) {
     box.innerHTML = favDrawerHtml() + CABINET.map((d, i) => d.kids ? drawerHtml(d, i) : withHeart(drawerHtml(d, i), d)).join('');
     $('cabinetNote').textContent = 'Touchez une famille de jeux pour voir ses jeux. Le cœur ajoute un jeu à « Mes jeux préférés ».';
@@ -2531,7 +2573,7 @@ $('cabinetDrawers').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.i === 'back') { openDrawer = null; renderDrawers(); return; }
   if (b.dataset.i === 'fav') { openDrawer = 'fav'; renderDrawers(); window.scrollTo(0, 0); return; }
-  const list = openDrawer === 'fav' ? favList() : openDrawer ? CABINET.find(d => d.id === openDrawer).kids : CABINET;
+  const list = openDrawer === 'fav' ? favList() : openDrawer ? CABINET.find(d => d.id === openDrawer).kids : ESSAI ? FLAT : CABINET;
   const d = list[+b.dataset.i];
   if (d.kids) { openDrawer = d.id; renderDrawers(); window.scrollTo(0, 0); return; }
   notePlayed(d.g);
