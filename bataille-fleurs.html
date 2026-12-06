@@ -24,15 +24,22 @@ h1 em{font-style:italic;color:#9a3412}
 .side{display:flex;align-items:center;gap:12px;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:8px 12px}
 .side b{font-size:17px}.side span{color:var(--soft);font-size:15px}
 .pile{position:relative;width:54px;height:81px;flex:none}
-.pile i{position:absolute;inset:0;border-radius:7px;background:#fffaf0 url(logo/mm-96.png) center/60% no-repeat;border:3px solid var(--green);box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.pile i{position:absolute;inset:0;border-radius:6px;background:#fffaf0 url(cartes-fleurs/dos-mini.webp) center/cover no-repeat;box-shadow:0 2px 4px rgba(0,0,0,.3)}
 .pile i:nth-child(2){transform:translate(3px,-3px)}.pile i:nth-child(3){transform:translate(6px,-6px)}
 .pile.empty i{display:none}
 .table{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.table.n3,.table.n4{grid-template-columns:1fr 1fr;max-width:290px;margin:0 auto;width:100%;gap:8px}
+.table.n3 .slot small,.table.n4 .slot small{font-size:13px}
+.table.n3 .slot:last-child{grid-column:1/-1;width:50%;justify-self:center}
+.opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.opps .side{padding:6px 10px}.opps .pile{width:40px;height:60px}
+.lb{font-weight:800;color:var(--soft);min-width:96px}
+.chips .chip{min-height:40px;padding:5px 12px}
 .slot{display:flex;flex-direction:column;align-items:center;gap:6px}
 .slot small{font-weight:700;color:var(--soft)}
 .card{width:100%;aspect-ratio:2/3;border-radius:14px;background:#efe6d3;border:2px dashed var(--line);position:relative;overflow:hidden}
 .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px}
-.card.back{background:#fffaf0 url(logo/mm-192.png) center/55% no-repeat;border:5px solid var(--green)}
+.card.back{background:#fffaf0 url(cartes-fleurs/dos.webp) center/cover no-repeat;border:0}
 .card.win{box-shadow:0 0 0 5px #ffcf3f}
 .card.show{animation:fl .35s ease}
 @keyframes fl{from{transform:rotateY(90deg) scale(.95)}to{transform:none}}
@@ -56,15 +63,14 @@ details summary{font-weight:800;cursor:pointer}
 <body>
 <div class="wrap">
   <div><h1>La bataille des <em>fleurs</em></h1><p class="sub">Retournez une carte : la fleur qui a le plus grand chiffre gagne !</p></div>
-  <div class="chips"><span style="font-weight:800;color:var(--soft)">Partie :</span><button class="chip" data-len="15" type="button">Courte (15 tours)</button><button class="chip" data-len="0" type="button">Jusqu’au bout</button></div>
+  <div class="chips"><span class="lb">Adversaires :</span><button class="chip" data-opp="1" type="button">1</button><button class="chip" data-opp="2" type="button">2</button><button class="chip" data-opp="3" type="button">3</button></div>
+  <div class="chips"><span class="lb">Cartes :</span><button class="chip" data-deck="1" type="button">1 jeu (40)</button><button class="chip" data-deck="2" type="button">2 jeux (80)</button></div>
+  <div class="chips"><span class="lb">Partie :</span><button class="chip" data-len="15" type="button">Courte (15 tours)</button><button class="chip" data-len="0" type="button">Jusqu’au bout</button></div>
 
-  <div class="side"><div class="pile" id="pileB"><i></i><i></i><i></i></div><div><b>Monsieur Méninge</b><br><span id="cntB"></span></div></div>
-  <div class="table">
-    <div class="slot"><small>Monsieur Méninge</small><div class="card" id="cardB"></div><div class="under" id="undB"></div></div>
-    <div class="slot"><small>Vous</small><div class="card" id="cardA"></div><div class="under" id="undA"></div></div>
-  </div>
+  <div class="opps" id="opps"></div>
+  <div class="table" id="table"></div>
   <div class="msg" id="msg" role="status" aria-live="polite">Touchez « Retourner ma carte » pour commencer.</div>
-  <div class="side"><div class="pile" id="pileA"><i></i><i></i><i></i></div><div><b>Vous</b><br><span id="cntA"></span></div></div>
+  <div class="side"><div class="pile" id="pile0"><i></i><i></i><i></i></div><div><b>Vous</b><br><span id="cnt0"></span></div></div>
   <button class="btn" id="go" type="button">Retourner ma carte</button>
   <div class="row"><button class="btn alt" id="auto" type="button">▶ Jouer tout seul</button><button class="btn alt" id="again" type="button">Nouvelle partie</button></div>
 
@@ -72,102 +78,132 @@ details summary{font-weight:800;cursor:pointer}
 
   <details><summary>📖 La règle de la bataille</summary>
     <ol>
-      <li>Les cartes sont partagées entre vous et Monsieur Méninge.</li>
-      <li>Chacun retourne la carte du dessus de son paquet. <b>Le plus grand chiffre gagne</b> et ramasse les deux cartes. La couleur de la fleur ne compte pas.</li>
-      <li>Si les deux chiffres sont pareils, c’est la <b>bataille !</b> Chacun pose une carte cachée, puis une carte visible. Le plus grand chiffre ramasse tout le tas.</li>
-      <li>Celui qui n’a plus de cartes a perdu. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
+      <li>Toutes les cartes sont partagées entre les joueurs : de 2 à 4 joueurs, avec 1 jeu (40 cartes) ou 2 jeux mélangés (80 cartes). À 3 ou 4 joueurs, 2 jeux font des parties plus longues.</li>
+      <li>Chacun retourne la carte du dessus de son paquet. <b>Le plus grand chiffre gagne</b> et ramasse toutes les cartes retournées. La couleur de la fleur ne compte pas.</li>
+      <li>Si plusieurs joueurs ont le plus grand chiffre, c’est la <b>bataille !</b> Eux seuls posent une carte cachée, puis une carte visible. Le plus grand chiffre ramasse tout le tas.</li>
+      <li>Un joueur qui n’a plus de cartes est éliminé. Le dernier qui a des cartes gagne. En partie courte, au bout de 15 tours, celui qui a le plus de cartes gagne.</li>
     </ol>
   </details>
-  <p class="note">40 cartes : 8 fleurs, de 1 (Narcisse) à 8 (Rose), chacune en 5 couleurs. Dessins : Jean-Louis Anxoine.</p>
+  <p class="note">Un jeu de 40 cartes : 8 fleurs, de 1 (Narcisse) à 8 (Rose), chacune en 5 couleurs. Dessins : Jean-Louis Anxoine.</p>
 </div>
 <script>
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-// cartes disponibles : fleur, chiffre, couleurs dessinées
 const FLEURS = [
-  { k: 'narcisse', n: 'Narcisse', a: 'le ', f: 0, v: 1, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'anemone', n: 'Anémone', a: 'l’', f: 1, v: 2, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'oeillet', n: 'Œillet', a: 'l’', f: 0, v: 4, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'jacinthe', n: 'Jacinthe', a: 'la ', f: 1, v: 6, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'tulipe', n: 'Tulipe', a: 'la ', f: 1, v: 5, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] },
-  { k: 'rose', n: 'Rose', a: 'la ', f: 1, v: 8, c: ['rouge', 'jaune', 'vert', 'bleu', 'violet'] }
+  { k: 'narcisse', n: 'Narcisse', a: 'le ', f: 0, v: 1 }, { k: 'anemone', n: 'Anémone', a: 'l’', f: 1, v: 2 },
+  { k: 'gerbera', n: 'Gerbera', a: 'le ', f: 0, v: 3 }, { k: 'oeillet', n: 'Œillet', a: 'l’', f: 0, v: 4 },
+  { k: 'tulipe', n: 'Tulipe', a: 'la ', f: 1, v: 5 }, { k: 'jacinthe', n: 'Jacinthe', a: 'la ', f: 1, v: 6 },
+  { k: 'pivoine', n: 'Pivoine', a: 'la ', f: 1, v: 7 }, { k: 'rose', n: 'Rose', a: 'la ', f: 1, v: 8 }
 ];
-const FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
-const ALL = FLEURS.flatMap(f => f.c.map(c => ({ src: `cartes-fleurs/${f.k}-${c}.webp`, v: f.v, n: f.n + ' ' + (f.f ? FEM[c] || c : c), a: f.a, c })));
-ALL.forEach(c => { const i = new Image(); i.src = c.src; });
+const COULS = ['rouge', 'jaune', 'vert', 'bleu', 'violet'], FEM = { vert: 'verte', bleu: 'bleue', violet: 'violette' };
+const ONE = FLEURS.flatMap(f => COULS.map(c => ({ src: `cartes-fleurs/${f.k}-${c}.webp`, v: f.v, n: f.n + ' ' + (f.f ? FEM[c] || c : c), a: f.a })));
+ONE.concat({ src: 'cartes-fleurs/dos.webp' }).forEach(c => { const i = new Image(); i.src = c.src; });
+const NOMS = ['Vous', 'Monsieur Méninge', 'Capucine', 'Basile'];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let A, B, pot, war, tours, LEN = 15, over, autoT = null, busy = false;
-try { LEN = +(localStorage.getItem('mm-bataille-len') ?? 15); } catch (e) {}
-function chips() { document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.len === LEN)); }
-document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => { LEN = +b.dataset.len; try { localStorage.setItem('mm-bataille-len', LEN); } catch (e) {} chips(); newGame(); });
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+let cfg = { opp: 1, deck: 1, len: 15 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('mm-bataille-choix') || '{}')); } catch (e) {}
+let P, pot, fight, tours, over, autoT = null, busy = false;
+
+function chips() {
+  document.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.opp === cfg.opp));
+  document.querySelectorAll('[data-deck]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.deck === cfg.deck));
+  document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.len === cfg.len));
+}
+[['opp', 'data-opp'], ['deck', 'data-deck'], ['len', 'data-len']].forEach(([k, a]) => document.querySelectorAll(`[${a}]`).forEach(b => b.onclick = () => {
+  cfg[k] = +b.getAttribute(a); try { localStorage.setItem('mm-bataille-choix', JSON.stringify(cfg)); } catch (e) {} chips(); newGame();
+}));
 
 function newGame() {
   stopAuto();
-  const d = shuffle(ALL.slice()); if (d.length % 2) d.pop();
-  A = d.slice(0, d.length / 2); B = d.slice(d.length / 2); pot = []; war = false; tours = 0; over = false; busy = false;
-  setCard('cardA', null); setCard('cardB', null); $('undA').textContent = $('undB').textContent = '';
-  $('end').classList.add('hidden'); $('go').disabled = false;
-  say('Touchez « Retourner ma carte » pour commencer.'); counts();
+  const n = cfg.opp + 1;
+  const d = shuffle(Array.from({ length: cfg.deck }, () => ONE).flat().map(c => ({ ...c })));
+  d.length -= d.length % n;
+  P = NOMS.slice(0, n).map((name, i) => ({ name, cards: d.filter((_, j) => j % n === i), out: false }));
+  pot = []; fight = null; tours = 0; over = false; busy = false;
+  const t = $('table'); t.className = 'table n' + n;
+  // les adversaires en haut, vous en dernier (en bas à droite)
+  const order = [...P.keys()].slice(1).concat(0);
+  t.innerHTML = order.map(i => `<div class="slot"><small>${P[i].name}</small><div class="card" id="card${i}"></div><div class="under" id="und${i}"></div></div>`).join('');
+  $('opps').innerHTML = P.slice(1).map((p, k) => `<div class="side"><div class="pile" id="pile${k + 1}"><i></i><i></i><i></i></div><div><b>${p.name}</b><br><span id="cnt${k + 1}"></span></div></div>`).join('');
+  $('end').classList.add('hidden'); $('go').disabled = false; $('go').textContent = 'Retourner ma carte';
+  say(`${P[0].cards.length} cartes chacun. Touchez « Retourner ma carte » pour commencer.`); counts();
 }
 function counts() {
-  $('cntA').textContent = `${A.length} carte${A.length > 1 ? 's' : ''}`;
-  $('cntB').textContent = `${B.length} carte${B.length > 1 ? 's' : ''}`;
-  $('pileA').classList.toggle('empty', !A.length); $('pileB').classList.toggle('empty', !B.length);
+  P.forEach((p, i) => {
+    $('cnt' + i).textContent = p.out ? 'éliminé' : `${p.cards.length} carte${p.cards.length > 1 ? 's' : ''}`;
+    $('pile' + i).classList.toggle('empty', !p.cards.length);
+  });
 }
-function setCard(id, c, hidden) {
-  const el = $(id); el.className = 'card'; el.innerHTML = '';
+function setCard(i, c, hidden) {
+  const el = $('card' + i); el.className = 'card'; el.innerHTML = '';
   if (hidden) el.classList.add('back');
   else if (c) { el.innerHTML = `<img src="${c.src}" alt="${c.n}, ${c.v}">`; void el.offsetWidth; el.classList.add('show'); }
 }
 function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (k ? ' ' + k : ''); }
+const alive = () => P.map((p, i) => i).filter(i => !P[i].out);
 
 function step() {
   if (over || busy) return;
-  if (war) {
-    // bataille : une carte cachée chacun, puis une visible
-    if (A.length < 2 || B.length < 2) return finish(A.length >= 2 ? 'A' : B.length >= 2 ? 'B' : (A.length >= B.length ? 'A' : 'B'));
-    pot.push(A.shift(), B.shift());
-    setCard('cardA', null, true); setCard('cardB', null, true);
-    $('undA').textContent = $('undB').textContent = 'une carte cachée…';
-    busy = true; setTimeout(() => { busy = false; reveal(); }, 700);
+  P.forEach((p, i) => { $('und' + i).textContent = ''; });
+  if (fight) {
+    // bataille entre les joueurs à égalité : une carte cachée chacun, puis une visible
+    const can = fight.filter(i => P[i].cards.length >= 2);
+    fight.filter(i => P[i].cards.length < 2).forEach(i => { pot.push(...P[i].cards.splice(0)); });
+    if (can.length < 2) {
+      if (can.length === 1) { const w = can[0]; return win(w, P[w].cards[0], 'Les autres n’ont plus assez de cartes pour la bataille.'); }
+      fight = null; return endRound();
+    }
+    P.forEach((p, i) => { if (!can.includes(i)) setCard(i, null); });
+    can.forEach(i => { pot.push(P[i].cards.shift()); setCard(i, null, true); $('und' + i).textContent = 'une carte cachée…'; });
+    busy = true; setTimeout(() => { busy = false; reveal(can); }, 700);
     return;
   }
-  if (!A.length || !B.length) return finish(A.length ? 'A' : 'B');
-  $('undA').textContent = $('undB').textContent = '';
-  reveal();
+  reveal(alive());
 }
-function reveal() {
-  const a = A.shift(), b = B.shift(); pot.push(a, b);
-  setCard('cardA', a); setCard('cardB', b);
-  if (a.v === b.v) {
-    war = true; say(`${a.v} contre ${b.v} : BATAILLE ! Touchez encore pour continuer.`, 'war');
-    $('go').textContent = 'Bataille ! Continuer';
+function reveal(who) {
+  const shown = {};
+  P.forEach((p, i) => { if (!who.includes(i)) setCard(i, null); });
+  who.forEach(i => { const c = P[i].cards.shift(); pot.push(c); shown[i] = c; setCard(i, c); });
+  const max = Math.max(...who.map(i => shown[i].v)), best = who.filter(i => shown[i].v === max);
+  if (best.length > 1) {
+    fight = best;
+    const noms = best.map(i => i === 0 ? 'vous' : P[i].name);
+    say(`${max} contre ${max} : BATAILLE entre ${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]} ! Touchez encore pour continuer.`, 'war');
+    $('go').textContent = best.includes(0) ? 'Bataille ! Continuer' : 'Regarder la bataille';
     counts(); return;
   }
-  war = false; $('go').textContent = 'Retourner ma carte';
-  const winA = a.v > b.v, n = pot.length;
-  const gain = shuffle(pot.splice(0));
-  (winA ? A : B).push(...gain);
-  $(winA ? 'cardA' : 'cardB').classList.add('win');
-  tours++;
-  say(winA ? `Votre ${a.n} (${a.v}) bat ${b.a}${b.n} (${b.v}) : vous gagnez ${n} cartes !`
-           : `${cap(b.a)}${b.n} (${b.v}) de Monsieur Méninge bat votre ${a.n} (${a.v}).`, winA ? 'good' : 'bad');
-  counts();
-  if (!A.length || !B.length) return finish(A.length ? 'A' : 'B');
-  if (LEN && tours >= LEN) return finish(A.length === B.length ? null : A.length > B.length ? 'A' : 'B');
+  win(best[0], shown[best[0]]);
 }
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function finish(w) {
-  const parTours = A.length && B.length;
-  over = true; stopAuto(); $('go').disabled = true; counts(); war = false; $('go').textContent = 'Retourner ma carte';
-  if (!A.length || !B.length || A.length < 2 || B.length < 2) say(A.length > B.length ? 'Monsieur Méninge n’a plus assez de cartes : la partie est finie.' : B.length > A.length ? 'Vous n’avez plus assez de cartes : la partie est finie.' : 'La partie est finie.');
+function win(w, c, extra) {
+  fight = null; $('go').textContent = 'Retourner ma carte';
+  const n = pot.length;
+  P[w].cards.push(...shuffle(pot.splice(0)));
+  $('card' + w).classList.add('win');
+  tours++;
+  if (w === 0) say(`${extra ? extra + ' ' : ''}Votre ${c.n} (${c.v}) est la plus forte : vous gagnez ${n} cartes !`, 'good');
+  else say(`${extra ? extra + ' ' : ''}${cap(c.a)}${c.n} (${c.v}) de ${P[w].name} gagne le tour : ${n} cartes pour ${w === 1 ? 'lui' : w === 2 ? 'elle' : 'lui'}.`, 'bad');
+  endRound();
+}
+function endRound() {
+  P.forEach(p => { if (!p.cards.length) p.out = true; });
+  counts();
+  const a = alive();
+  if (P[0].out) return finish('perdu');
+  if (a.length === 1) return finish('gagne');
+  if (cfg.len && tours >= cfg.len && !fight) return finish('tours');
+}
+function finish(why) {
+  over = true; stopAuto(); $('go').disabled = true; counts(); fight = null; $('go').textContent = 'Retourner ma carte';
   const t = $('endT'), p = $('endP');
-  if (w === 'A') { $('endImg').src = 'mascotte/eureka.png'; t.textContent = 'Bravo, vous avez gagné !'; p.textContent = parTours ? `Après ${tours} tours : ${A.length} cartes contre ${B.length}.` : 'Monsieur Méninge n’a plus de cartes.'; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
-  else if (w === 'B') { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Monsieur Méninge gagne !'; p.textContent = parTours ? `Après ${tours} tours : ${B.length} cartes contre ${A.length}.` : 'Vous n’avez plus de cartes. Une revanche ?'; }
-  else { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Égalité !'; p.textContent = `Après ${tours} tours, chacun a ${A.length} cartes.`; }
+  const rank = P.map((x, i) => i).sort((a, b) => P[b].cards.length - P[a].cards.length);
+  const top = P[rank[0]].cards.length, firsts = rank.filter(i => P[i].cards.length === top);
+  let w = why === 'gagne' ? 0 : why === 'perdu' ? null : (firsts.length === 1 ? firsts[0] : -1);
+  if (why === 'perdu') { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Vous n’avez plus de cartes'; p.textContent = 'Une revanche ?'; say('Vous n’avez plus de cartes : la partie est finie.'); }
+  else if (w === 0) { $('endImg').src = 'mascotte/eureka.png'; t.textContent = 'Bravo, vous avez gagné !'; p.textContent = why === 'gagne' ? 'Vous avez toutes les cartes !' : `Après ${tours} tours, vous avez le plus de cartes (${top}).`; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
+  else if (w > 0) { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = `${P[w].name} gagne !`; p.textContent = `Après ${tours} tours : ` + rank.map(i => `${i === 0 ? 'vous' : P[i].name} ${P[i].cards.length}`).join(', ') + '.'; }
+  else { $('endImg').src = 'mascotte/puzzle.png'; t.textContent = 'Égalité !'; p.textContent = `Après ${tours} tours, ${firsts.map(i => i === 0 ? 'vous' : P[i].name).join(' et ')} avez chacun ${top} cartes.`; }
   $('end').classList.remove('hidden'); $('end').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function stopAuto() { clearInterval(autoT); autoT = null; $('auto').textContent = '▶ Jouer tout seul'; }
