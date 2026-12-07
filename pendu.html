@@ -649,7 +649,9 @@ function setup(){H=null;crowdMood='';document.querySelector('main').classList.re
   <h3>Niveau</h3><div class="seg wrap">${[[-1,'Tout mélangé'],[0,'Enfants'],[1,'Petit'],[2,'Grand'],[3,'Très grand']].map(([v,x])=>`<button data-l="${v}" aria-pressed="${cfg.lvl===v}">${x}</button>`).join('')}</div>
   <h3>Thèmes</h3><div class="seg wrap">${Object.entries(THEMES).map(([k,v])=>`<button data-t="${k}" aria-pressed="${cfg.th.includes(k)}">${v}</button>`).join('')}</div>
   <p class="meta" style="margin-top:8px">${n} question${n>1?'s':''} avec ces réglages.</p>
-  <button class="btn wide" id="go"${n<4?' disabled':''}>${n<4?'Choisissez au moins un thème':'Commencer la partie'}</button>`;
+  <button class="btn wide" id="go"${n<4?' disabled':''}>${n<4?'Choisissez au moins un thème':'Commencer la partie'}</button>
+  <div class="hp" style="--pc:#3d5a99;margin-top:18px"><h4><span>📱 Chacun sur son téléphone</span></h4><p style="margin:6px 0">Jouez à plusieurs, chacun sur <b>son propre téléphone</b>, côte à côte ou à distance : personne ne voit la réponse des autres.</p>
+  <div class="row"><button class="btn" id="netNew">Créer une table</button><button class="btn ghost" id="netJoin">Rejoindre avec un code</button></div>${(()=>{const sv=netSaved();return sv&&sv.host?`<button class="btn ghost" id="netResume">Reprendre ma table ${esc(sv.code)}</button>`:''})()}</div>`;
 }
 function start(){cfg.names=cfg.names.map((n,i)=>n.trim()||('Joueur '+(i+1)));saveCfg();
   H={P:cfg.names.map((n,i)=>({n,c:PCOL[i],e:0,ok:0,ans:null,fresh:false})),n:0,over:false,deck:[]};next()}
@@ -691,7 +693,7 @@ function end(){document.querySelector('main').classList.add('hend');H.P.forEach(
   side.innerHTML=html+`<div class="row"><button class="btn" id="again">Revanche</button><button class="btn ghost" id="setup">Changer les réglages</button></div>`;
 }
 hb.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b&&H)answer(+b.dataset.h,+b.dataset.o)});
-side.addEventListener('click',e=>{const t=e.target,cl=x=>t.closest(x);
+side.addEventListener('click',e=>{if(typeof N!=='undefined'&&N)return;const t=e.target,cl=x=>t.closest(x);
   const lb=cl('[data-l]');if(lb){cfg.lvl=+lb.dataset.l;saveCfg();setup();return}
   const tb=cl('[data-t]');if(tb){const k=tb.dataset.t;cfg.th=cfg.th.includes(k)?cfg.th.filter(x=>x!==k):[...cfg.th,k];saveCfg();setup();return}
   const db=cl('[data-del]');if(db){cfg.names.splice(+db.dataset.del,1);saveCfg();setup();return}
@@ -702,6 +704,124 @@ side.addEventListener('click',e=>{const t=e.target,cl=x=>t.closest(x);
 });
 side.addEventListener('input',e=>{const i=e.target.dataset.p;if(i!=null){cfg.names[+i]=e.target.value;saveCfg()}});
 setup();
+/* ---------- À plusieurs téléphones : chacun répond sur le sien, sans voir les autres ----------
+   L'hôte (celui qui crée la table) tient la partie ; les autres envoient leurs réponses.
+   Passage par le relais du Grand Loto (loto-relais.js). */
+function qrSVG(text){try{if(!window.qrcode)return '';const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){return ''}}
+const NCOL=['#7b1e3a','#3f6b3a','#a87a12','#3d5a99','#8a4a9c','#2f7f86','#b5542a','#5a5a5a'];
+const NLET='ABCDEFGHJKLMNPQRSTUVWXYZ';
+let N=null; // { code, host, me, db, name, E (dernier état reçu), myAns, unsub:[] }
+const NKEY='pendu-net';
+function loadJs(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)&&(src!=='mqtt.min.js'||window.mqtt)&&(src!=='loto-relais.js'||window.LotoRelais))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function netConnect(){await loadJs('mqtt.min.js');await loadJs('loto-relais.js');return LotoRelais.connect()}
+const nb=c=>'pendu/'+c;
+function netSave(){try{if(!N)return;localStorage.setItem(NKEY,JSON.stringify({code:N.code,host:N.host,name:N.name,H:N.host?H:null,joined:N.host?N.joined:null,t:Date.now()}))}catch(e){}}
+function netSaved(){try{const s=JSON.parse(localStorage.getItem(NKEY)||'null');return s&&Date.now()-s.t<4*3600e3?s:null}catch(e){return null}}
+function netWait(t){side.innerHTML=`<p class="kick">À plusieurs téléphones</p><h2>${esc(t)}</h2><p class="meta">Un instant…</p>`}
+function netError(){side.innerHTML=`<p class="kick">À plusieurs téléphones</p><h2>Connexion impossible</h2><p>Vérifiez que ce téléphone est bien connecté à internet (wifi ou réseau mobile), puis réessayez.</p><div class="row"><button class="btn" id="netRetry">Réessayer</button><button class="btn ghost" id="netQuit">Revenir au jeu sur un seul écran</button></div>`}
+function netLeave(){if(N)N.unsub.forEach(f=>{try{f()}catch(e){}});N=null;try{localStorage.removeItem(NKEY)}catch(e){}try{history.replaceState(null,'',location.pathname)}catch(e){}setup()}
+const myName=()=>((cfg.names[0]||'').trim()&&!/^Joueur \d+$/.test(cfg.names[0].trim())?cfg.names[0].trim():'');
+
+/* --- l'hôte --- */
+async function netCreate(resume){netWait(resume?'Reprise de la table…':'Création de la table…');
+  let r;try{r=await netConnect()}catch(e){N={retry:()=>netCreate(resume)};netError();return}
+  const code=resume?resume.code:Array.from({length:4},()=>NLET[Math.floor(Math.random()*NLET.length)]).join('');
+  N={code,host:true,me:r.uid,db:r.db,name:resume?resume.name:(myName()||'Hôte'),joined:resume&&resume.joined||{},unsub:[]};
+  if(resume&&resume.H){H=resume.H}else H=null;
+  try{history.replaceState(null,'',location.pathname+'?table='+code)}catch(e){}
+  N.unsub.push(N.db.collection(nb(code)+'/joueurs').onSnapshot(s=>{let ch=false;s.docs.forEach(d=>{const v=d.data();if(!v||!v.n||d.id===N.me)return;if(!N.joined[d.id]){N.joined[d.id]={n:String(v.n).slice(0,20),t:v.t||Date.now()};ch=true}else if(N.joined[d.id].n!==v.n){N.joined[d.id].n=String(v.n).slice(0,20);ch=true}});if(ch){if(H&&!H.over)netAddLate();netPublish()}}));
+  N.unsub.push(N.db.collection(nb(code)+'/rep').onSnapshot(s=>{if(!H||H.rev)return;let ch=false;s.docs.forEach(d=>{const v=d.data();if(!v||v.qn!==H.n)return;const p=H.P.find(x=>x.id===d.id);if(p&&p.ans==null&&v.a>=0&&v.a<4){p.ans=v.a;ch=true}});if(ch){if(H.P.every(x=>x.ans!=null))netReveal();else netPublish()}}));
+  netPublish()}
+function netPlayers(){return [{id:N.me,n:N.name,t:0},...Object.entries(N.joined).map(([id,v])=>({id,n:v.n,t:v.t}))].sort((a,b)=>a.t-b.t).slice(0,8)}
+function netAddLate(){netPlayers().forEach(p=>{if(!H.P.find(x=>x.id===p.id))H.P.push({id:p.id,n:p.n,c:NCOL[H.P.length%NCOL.length],e:0,ok:0,ans:null,fresh:false,late:true})})}
+function netStart(){const P=netPlayers();if(P.length<2)return;seen.clear();
+  H={P:P.map((p,i)=>({id:p.id,n:p.n,c:NCOL[i],e:0,ok:0,ans:null,fresh:false})),n:0,over:false};netNext()}
+function netNext(){H.n++;H.Q=draw();H.rev=false;crowdMood='';H.P.forEach(p=>{p.ans=null;p.fresh=false});
+  talk(rnd(H.n===1?['Première question… chacun sur son téléphone, pas de copiage !','On commence ! Chacun répond dans son coin…']:['À vos téléphones !','Pas de coup d’œil chez le voisin, hein !','Réfléchissez bien, mon échafaud a faim…','Hmm, celle-là, elle est sournoise…']));N.myAns=null;netPublish()}
+function netReveal(){H.rev=true;H.P.forEach(p=>{if(p.ans===H.Q.ans)p.ok++;else{p.e++;p.fresh=true}});H.over=H.P.some(p=>p.e>=MAXE);
+  const w=H.P.filter(p=>p.fresh),near=H.P.filter(p=>p.e===MAXE-1);crowdMood=!w.length?'ok':near.length||H.over?'near':'ko';
+  if(H.over)talk('Ha ha ! Préparez-vous pour le grand final…');else if(!w.length)talk('Tout bon ? Mon échafaud attendra…');else if(near.length)talk(`${near.map(p=>p.n).join(' et ')}, je fais le nœud… plus le droit à l'erreur !`);else talk(`Et une planche de plus pour ${w.map(p=>p.n).join(', ')} !`);
+  netPublish()}
+function netPublish(){if(!N||!N.host)return;netSave();
+  const st=!H?{phase:'attente',P:netPlayers().map((p,i)=>({id:p.id,n:p.n,c:NCOL[i]}))}
+    :{phase:H.fin?'fin':'jeu',n:H.n,rev:H.rev,over:H.over,Q:{q:H.Q.q,o:H.Q.o,th:H.Q.th,lv:H.Q.lv,ex:H.rev?(H.Q.ex||''):'',a:H.rev?H.Q.a:''},ans:H.rev?H.Q.ans:-1,
+      P:H.P.map(p=>({id:p.id,n:p.n,c:p.c,e:p.e,ok:p.ok,done:p.ans!=null,a:H.rev?p.ans:null,fresh:p.fresh}))};
+  st.say=say;st.mood=crowdMood;st.host=N.me;st.v=Date.now();
+  N.db.doc(nb(N.code)+'/etat').set(st).catch(()=>{});netShow(st)}
+
+/* --- les autres joueurs --- */
+function netJoinForm(code){const nm=myName();
+  side.innerHTML=`<p class="kick">À plusieurs téléphones</p><h2>Rejoindre une table</h2>
+  <p>Tapez le code affiché sur le téléphone de celui qui a créé la table.</p>
+  <h3>Code de la table</h3><input id="nCode" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(code||'')}" style="font:700 30px/1 monospace;letter-spacing:8px;text-transform:uppercase;width:100%;padding:10px;border-radius:12px;border:2px solid var(--line);text-align:center" aria-label="Code de la table">
+  <h3>Votre prénom</h3><input id="nName" maxlength="20" value="${esc(nm)}" style="font-size:18px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--line)" aria-label="Votre prénom">
+  <p class="meta" id="nErr"></p>
+  <div class="row"><button class="btn" id="nGo">Rejoindre</button><button class="btn ghost" id="netQuit">Annuler</button></div>`;
+  hb.innerHTML=mmBar();setTimeout(()=>{const i=$(code?'nName':'nCode');if(i)i.focus()},50)}
+async function netJoin(code,name){netWait('Connexion à la table '+code+'…');
+  let r;try{r=await netConnect()}catch(e){N={retry:()=>netJoin(code,name)};netError();return}
+  N={code,host:false,me:r.uid,db:r.db,name,unsub:[],E:null,myAns:null};netSave();
+  try{history.replaceState(null,'',location.pathname+'?table='+code)}catch(e){}
+  await N.db.doc(nb(code)+'/joueurs/'+N.me).set({n:name,t:Date.now()}).catch(()=>{});
+  let got=false;setTimeout(()=>{if(N&&!got&&N.code===code){side.innerHTML=`<p class="kick">Table ${code}</p><h2>Table introuvable</h2><p>Personne n’a encore créé la table ${code}. Vérifiez le code, ou attendez que l’autre téléphone l’ouvre.</p><div class="row"><button class="btn" id="netQuit">Changer de code</button></div>`}},9000);
+  N.unsub.push(N.db.doc(nb(code)+'/etat').onSnapshot(s=>{if(!s.exists)return;got=true;const E=s.data();if(N.E&&E.n!==N.E.n)N.myAns=null;if(E.say!==say){say=E.say;sayNew=true}crowdMood=E.mood||'';netShow(E)}))}
+function netAnswer(j){if(!N||!N.E||N.E.rev)return;N.myAns=j;
+  if(N.host){const p=H.P.find(x=>x.id===N.me);if(p&&p.ans==null){p.ans=j;if(H.P.every(x=>x.ans!=null))netReveal();else netPublish()}}
+  else{N.db.doc(nb(N.code)+'/rep/'+N.me).set({qn:N.E.n,a:j}).catch(()=>{});netShow(N.E)}}
+
+/* --- l'affichage, le même pour tous --- */
+function netShow(E){if(!N)return;N.E=E;const me=N.me,host=N.host;document.querySelector('main').classList.remove('hend');
+  if(E.phase==='attente'){
+    const url=location.origin+location.pathname+'?table='+N.code;
+    const box=`<div class="hp" style="--pc:#7b1e3a;text-align:center;margin-bottom:14px"><h4><span>Code de la table</span></h4><div style="font:700 46px/1.1 monospace;letter-spacing:10px;margin:6px 0">${N.code}</div>${host?`<div style="width:min(210px,60vw);margin:6px auto;background:#fff;padding:6px;border-radius:12px">${qrSVG(url)}</div><p class="meta">Les autres visent ce QR code avec l’appareil photo de leur téléphone, ou ouvrent le Pendu sur meli-meninges.fr, touchent « Rejoindre avec un code » et tapent <b>${N.code}</b>.</p>`:'<p class="meta">Vous êtes bien à la table.</p>'}</div>`;
+    hb.innerHTML=mmBar();
+    side.innerHTML=`<p class="kick">À plusieurs téléphones · table ${N.code}</p><h2>${host?'Votre table est prête':'En attente du départ'}</h2>${box}
+    ${host?`<h3>Votre prénom</h3><input id="nMe" maxlength="20" value="${esc(N.name)}" style="font-size:18px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--line)" aria-label="Votre prénom">`:''}
+    <h3>Joueurs à la table (${E.P.length})</h3><div class="opts">${E.P.map(p=>`<div class="hopt" style="border-color:${p.c}"><b style="color:${p.c}">●</b>${esc(p.n)}${p.id===me?' (vous)':''}</div>`).join('')}</div>
+    ${host?`<h3>Niveau</h3><div class="seg wrap">${[[-1,'Tout mélangé'],[0,'Enfants'],[1,'Petit'],[2,'Grand'],[3,'Très grand']].map(([v,x])=>`<button data-nl="${v}" aria-pressed="${cfg.lvl===v}">${x}</button>`).join('')}</div>
+      <button class="btn wide" id="nStart"${E.P.length<2?' disabled':''}>${E.P.length<2?'On attend au moins un autre joueur…':'Commencer la partie'}</button>`
+      :'<p class="hint">C’est celui qui a créé la table qui lance la partie.</p>'}
+    <button class="btn ghost" id="netQuit">${host?'Fermer la table':'Quitter la table'}</button>`;return}
+  const mine=E.P.find(p=>p.id===me);
+  hb.innerHTML=mmBar()+E.P.map(p=>{let st;
+    if(E.rev)st=p.a===E.ans?`<p class="res ok">Bonne réponse (${LET[p.a]})</p>`:`<p class="res no">${p.a==null?'Pas de réponse':'Réponse '+LET[p.a]} : raté</p>`;
+    else st=`<p class="res">${p.done?'A répondu ✓':'Réfléchit…'}</p>`;
+    return `<div class="hp${p.e>=MAXE?' hanged':''}${p.fresh&&E.rev?' hit':''}" style="--pc:${p.c}"><h4><span><i></i>${esc(p.n)}${p.id===me?' (vous)':''}</span><span>${p.e} / ${MAXE}</span></h4>${gallows(p.e,p.fresh&&E.rev,p.c)}${st}</div>`}).join('');
+  if(E.phase==='fin'){document.querySelector('main').classList.add('hend');
+    const P=[...E.P].sort((a,b)=>a.e-b.e||b.ok-a.ok),hanged=E.P.filter(p=>p.e>=MAXE);
+    side.innerHTML=`<p class="kick">Partie terminée en ${E.n} questions · table ${N.code}</p><h2>La corde pour ${nm(hanged)} !</h2>
+    <ol class="podium">${P.map(p=>`<li style="--pc:${p.c}"><span>${1+P.filter(x=>x.e<p.e).length}</span><b>${esc(p.n)}${p.id===me?' (vous)':''}</b><em>${p.e} / ${MAXE}</em><small>${p.ok} bonne${p.ok>1?'s':''} réponse${p.ok>1?'s':''}${p.e>=MAXE?' · pendu':''}</small></li>`).join('')}</ol>
+    <div class="row">${host?'<button class="btn" id="nAgain">Revanche, même table</button>':'<p class="hint">L’hôte peut lancer une revanche.</p>'}<button class="btn ghost" id="netQuit">Quitter la table</button></div>`;return}
+  const Q=E.Q,left=E.P.filter(p=>!p.done).length;
+  let act;
+  if(E.rev)act=`<div class="msg ${E.P.every(p=>p.a===E.ans)?'ok':'no'}">Réponse ${LET[E.ans]} · ${esc(Q.a)}.${mine?(mine.a===E.ans?' Vous aviez juste !':' Un morceau de plus pour vous…'):''}</div>${Q.ex?`<p class="fun" style="margin-top:12px">${esc(Q.ex)}</p>`:''}
+    ${host?`<button class="btn" id="nNext">${E.over?'Voir le résultat':'Question suivante'}</button>`:'<p class="hint">L’hôte va lancer la question suivante.</p>'}`;
+  else if(mine&&!mine.done&&N.myAns==null)act=`<h3>Votre réponse</h3><div class="hb" style="--pc:${mine.c}">${Q.o.map((_,j)=>`<button data-na="${j}" aria-label="Répondre ${LET[j]}">${LET[j]}</button>`).join('')}</div><p class="hint">Personne ne voit votre réponse avant la fin.</p>`;
+  else act=`<p class="res">Votre réponse : ${N.myAns!=null?LET[N.myAns]:'enregistrée'}. On attend ${left} joueur${left>1?'s':''}…</p>${host&&left?'<button class="btn ghost" id="nSkip">Ne plus attendre les absents</button>':''}`;
+  side.innerHTML=`<p class="kick">Question ${E.n} · ${THEMES[Q.th]} · ${LV[Q.lv]} · table ${N.code}</p><p class="q">${esc(Q.q)}</p>
+  <div class="opts">${Q.o.map((x,j)=>`<div class="hopt${E.rev&&j===E.ans?' ok':''}"><b>${LET[j]}</b>${esc(x)}</div>`).join('')}</div>${act}`}
+
+/* --- les boutons --- */
+side.addEventListener('click',e=>{const t=e.target,cl=x=>t.closest(x);
+  if(t.id==='netNew'){netCreate();return}
+  if(t.id==='netJoin'){netJoinForm('');return}
+  if(t.id==='netResume'){netCreate(netSaved());return}
+  if(t.id==='netQuit'){netLeave();return}
+  if(t.id==='netRetry'){const f=N&&N.retry;N=null;if(f)f();else setup();return}
+  if(t.id==='nGo'){const c=($('nCode').value||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4),n=($('nName').value||'').trim().slice(0,20);
+    if(c.length!==4){$('nErr').textContent='Le code a 4 lettres.';return}if(!n){$('nErr').textContent='Écrivez votre prénom.';return}
+    cfg.names[0]=n;saveCfg();netJoin(c,n);return}
+  if(!N||!N.host)return;
+  const lb=cl('[data-nl]');if(lb){cfg.lvl=+lb.dataset.nl;saveCfg();netPublish();return}
+  if(t.id==='nStart'){netStart();return}
+  if(t.id==='nNext'){if(H.over){H.fin=true;netPublish()}else netNext();return}
+  if(t.id==='nSkip'){H.P.forEach(p=>{if(p.ans==null)p.ans=-1});netReveal();return}
+  if(t.id==='nAgain'){H=null;netStart();return}
+});
+side.addEventListener('change',e=>{if(e.target.id==='nMe'&&N&&N.host){N.name=(e.target.value||'').trim().slice(0,20)||'Hôte';cfg.names[0]=N.name;saveCfg();netPublish()}});
+side.addEventListener('click',e=>{const b=e.target.closest('[data-na]');if(b)netAnswer(+b.dataset.na)});
+{const q=new URLSearchParams(location.search).get('table'),sv=netSaved();
+  if(q&&/^[A-Za-z]{4}$/.test(q)){const c=q.toUpperCase();if(sv&&sv.code===c&&sv.host)netCreate(sv);else if(sv&&sv.code===c&&sv.name)netJoin(c,sv.name);else netJoinForm(c)}}
 
 }
 </script>
@@ -718,6 +838,11 @@ setup();
 <li>Quand tout le monde a répondu, la bonne réponse s'affiche, avec parfois une petite explication.</li>
 <li>Bonne réponse : rien ne bouge. Mauvaise réponse : un morceau de l'échafaud se construit (plancher, mât, potence, corde, tête, corps, bras, jambes).</li>
 <li>Touchez « Question suivante » pour continuer.</li></ol>
+<h3>Chacun sur son téléphone</h3>
+<ol><li>Un joueur touche « <b>Créer une table</b> » : un code de 4 lettres et un QR code s’affichent.</li>
+<li>Les autres visent le QR code avec l’appareil photo de leur téléphone, ou ouvrent le Pendu, touchent « <b>Rejoindre avec un code</b> » et tapent le code avec leur prénom.</li>
+<li>Celui qui a créé la table choisit le niveau et lance la partie. Chacun répond sur son téléphone : personne ne voit la réponse des autres avant la fin de la question.</li>
+<li>Il faut une connexion internet (wifi ou réseau mobile). On peut jouer côte à côte comme à distance, jusqu’à 8 joueurs.</li></ol>
 <h3>Qui gagne ?</h3>
 <p>Au bout de <b>8 erreurs</b>, le joueur est pendu et la partie s'arrête : Monsieur Méninge tire le levier devant le public ! Le classement va de celui qui a fait le moins d'erreurs au pendu. Seul, on joue jusqu'à être pendu et on essaie de battre son record de bonnes réponses.</p><button class="btn wide rok" type="button">J'ai compris, on joue !</button></div></div>
 <script>
@@ -728,6 +853,7 @@ document.getElementById('rulesBtn').addEventListener('click',openR);
 box.addEventListener('click',e=>{if(e.target===box||e.target.closest('.rclose,.rok'))closeR()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)closeR()});}
 </script>
+<script src="qrcode.js" defer></script>
 <script src="retour-accueil.js"></script>
 </body>
 </html>
