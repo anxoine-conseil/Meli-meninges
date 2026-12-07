@@ -132,10 +132,11 @@ footer{max-width:1280px;margin:auto;padding:0 max(4vw,16px) 30px;font-size:13px;
   <div class="mmbar"><svg viewBox="0 -6 140 206" class="mm" id="mm" role="img" aria-label="Monsieur Méninge"></svg><p class="bubble" id="bubble" aria-live="polite"></p></div>
   <div class="frame"><div class="board" id="board" role="grid" aria-label="Damier"></div></div>
 </div>
-<section class="card" id="side" aria-live="polite"></section>
+<div style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card" id="side" aria-live="polite"></section><section class="card" id="netBox" hidden></section></div>
 </main>
 <footer>Règles du jeu de dames international (prise obligatoire, prise majoritaire, dames volantes).</footer>
 
+<script src="table-relais.js"></script>
 <script>
 {
 const DEFS=`<linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc6e8"/><stop offset=".7" stop-color="#dcebf3"/><stop offset="1" stop-color="#f6ead2"/></linearGradient><linearGradient id="gV" x1="0" x2="1"><stop offset="0" stop-color="#6e421d"/><stop offset=".3" stop-color="#b9834b"/><stop offset=".65" stop-color="#a26b36"/><stop offset="1" stop-color="#5f3817"/></linearGradient>
@@ -260,11 +261,11 @@ const saveScore=()=>{try{localStorage.setItem('dames-score',JSON.stringify(score
 /* ================= Partie ================= */
 let G=null;
 const side=$('side'),boardEl=$('board'),bubble=$('bubble'),mmEl=$('mm');
-const human=s=>cfg.mode==='duo'||s===cfg.color;
-const sideName=s=>cfg.mode==='duo'?cfg.names[s===1?0:1]:(s===cfg.color?'Vous':'Monsieur Méninge');
+const human=s=>cfg.mode==='net'?(NETG.on&&s===NETG.my):cfg.mode==='duo'||s===cfg.color;
+const sideName=s=>cfg.mode==='net'?(s===NETG.my?'Vous':NETG.names[s]):cfg.mode==='duo'?cfg.names[s===1?0:1]:(s===cfg.color?'Vous':'Monsieur Méninge');
 const colName=s=>s===1?'Blancs':'Noirs';
 function talk(t){bubble.textContent=t;bubble.classList.remove('pop');void bubble.offsetWidth;bubble.classList.add('pop')}
-const flip=()=>cfg.mode==='ai'&&cfg.color===-1;
+const flip=()=>cfg.mode==='net'?NETG.on&&NETG.my===-1:cfg.mode==='ai'&&cfg.color===-1;
 const view=i=>{let r=i/N|0,c=i%N;if(flip()){r=N-1-r;c=N-1-c}return[r,c]};
 
 function buildBoard(){
@@ -302,7 +303,7 @@ function newGame(){N=cfg.size;const s=startBoard();
   G={b:s.b,ids:s.ids,turn:1,sel:null,part:[],moves:[],hist:[],last:null,hint:null,over:null,anim:false,quiet:0,taken:{1:0,'-1':0}};
   G.moves=genMoves(G.b,1);buildBoard();
   talk(cfg.mode==='duo'?`À vous deux ! ${cfg.names[0]} a les Blancs et commence.`:cfg.color===1?'Bonjour ! Vous avez les Blancs, à vous de commencer.':'Bonjour ! Je prends les Blancs, je commence…');
-  render();if(!human(G.turn))aiTurn()}
+  render();if(!human(G.turn)&&cfg.mode!=='net')aiTurn()}
 
 function snapshot(){return{b:G.b.slice(),ids:G.ids.slice(),turn:G.turn,last:G.last,quiet:G.quiet,taken:{...G.taken}}}
 async function execute(m,who){
@@ -321,9 +322,9 @@ async function execute(m,who){
   comment(m,who,promo);
   if(!G.moves.length)finish(-G.turn);else if(G.quiet>=50)finish(0);
   render();
-  if(!G.over&&!human(G.turn))aiTurn()}
+  if(!G.over&&!human(G.turn)&&cfg.mode!=='net')aiTurn()}
 function comment(m,who,promo){const n=m.caps.length;
-  if(cfg.mode==='duo'){if(promo)talk(`Dame pour ${sideName(-G.turn)} ! Elle peut maintenant filer en diagonale.`);else if(n>1)talk(`Quelle rafle ! ${n} pions pris d’un coup.`);else if(n)talk(rnd(['Et hop, un pion de pris !','Bien vu !','Ça se corse…']));else talk(`À ${sideName(G.turn)} de jouer.`);return}
+  if(cfg.mode==='duo'||cfg.mode==='net'){if(promo)talk(`Dame pour ${sideName(-G.turn)} ! Elle peut maintenant filer en diagonale.`);else if(n>1)talk(`Quelle rafle ! ${n} pions pris d’un coup.`);else if(n)talk(rnd(['Et hop, un pion de pris !','Bien vu !','Ça se corse…']));else talk(G.turn===NETG.my&&cfg.mode==='net'?'À vous de jouer !':`À ${sideName(G.turn)} de jouer.`);return}
   if(who==='ai'){if(promo)talk('Ha ha ! Me voilà avec une dame !');else if(n>1)talk(`Rafle ! J’en prends ${n} d’un coup.`);else if(n)talk(rnd(['Hop, je prends !','Désolé, celui-là est pour moi.','Il ne fallait pas le laisser là !']));else talk(rnd(['À vous !','Voyons ce que vous allez faire…','Hmm, à vous de jouer.','Je vous laisse la main.']))}
   else{if(promo)talk('Bravo, vous avez une dame ! Elle va loin en diagonale.');else if(n>1)talk(`Aïe ! ${n} pions d’un coup… Joli !`);else if(n)talk(rnd(['Aïe, vous m’avez pris un pion !','Bien joué…','Oh, je ne l’avais pas vu venir !']));else talk(rnd(['Je réfléchis…','Intéressant…','Hmm…']))}}
 function aiTurn(){mmEl.classList.add('think');panel();
@@ -331,6 +332,7 @@ function aiTurn(){mmEl.classList.add('think');panel();
 function finish(w){G.over={w};G.sel=null;
   if(cfg.mode==='ai'){const k='l'+cfg.lvl+'_'+cfg.size;score[k]=score[k]||{v:0,d:0,n:0};
     if(w===cfg.color){score[k].v++;talk('Bravo, vous m’avez battu ! Une revanche ?')}else if(w===0){score[k].n++;talk('Match nul. On est aussi malins l’un que l’autre !')}else{score[k].d++;talk('J’ai gagné ! Mais vous vous êtes bien défendu.')}saveScore()}
+  else if(cfg.mode==='net')talk(w===0?'Match nul !':w===NETG.my?'Bravo, vous avez gagné !':`Victoire de ${sideName(w)} ! Bravo !`);
   else talk(w===0?'Match nul !':`Victoire de ${sideName(w)} ! Bravo !`)}
 
 function squareAt(e){const R=boardEl.getBoundingClientRect();const x=e.clientX-R.left,y=e.clientY-R.top;if(x<0||y<0||x>=R.width||y>=R.height)return -1;
@@ -341,7 +343,7 @@ function onTap(e){if(e.type==='pointerup'){if(e.button>0)return;lastUp=Date.now(
 boardEl.addEventListener('pointerup',onTap);boardEl.addEventListener('click',onTap);
 function tapSquare(i){G.hint=null;
   if(G.sel!=null&&nextSteps().includes(i)){G.part.push(i);const c=candidates(),done=c.find(m=>m.path.length===G.part.length+1);
-    if(done&&c.every(m=>m.path.length===done.path.length)){execute(done,'me');return}
+    if(done&&c.every(m=>m.path.length===done.path.length)){if(cfg.mode==='net'){NETG.applied++;NETG.local.push(done.path.join(','));T.act({path:done.path})}execute(done,'me');return}
     marks();return}
   if(G.b[i]*G.turn>0){if(G.moves.some(m=>m.path[0]===i)){G.sel=G.sel===i?null:i;G.part=[]}
     else{G.sel=null;G.part=[];if(G.moves[0]&&G.moves[0].caps.length)talk('Prise obligatoire ! Les pions entourés en pointillés doivent prendre.');else talk('Ce pion est bloqué, choisissez-en un autre.')}
@@ -352,30 +354,33 @@ function tapSquare(i){G.hint=null;
 function panel(){
   if(!G){setupPanel();return}
   const lvl=LV[cfg.lvl-1][1],me=!G.over&&human(G.turn);
-  let h=`<p class="kick">${cfg.mode==='duo'?'Partie à deux':'Contre Monsieur Méninge · niveau '+lvl} · damier ${N}×${N}</p>`;
+  let h=`<p class="kick">${cfg.mode==='net'?'Chacun sur son téléphone':cfg.mode==='duo'?'Partie à deux':'Contre Monsieur Méninge · niveau '+lvl} · damier ${N}×${N}</p>`;
   if(G.over){const w=G.over.w;
-    h+=`<h2>${w===0?'Match nul':cfg.mode==='duo'?'Victoire de '+esc(sideName(w))+' !':w===cfg.color?'Vous avez gagné !':'Monsieur Méninge a gagné'}</h2>`;
+    h+=`<h2>${w===0?'Match nul':cfg.mode==='net'?(w===NETG.my?'Vous avez gagné !':'Victoire de '+esc(sideName(w))+' !'):cfg.mode==='duo'?'Victoire de '+esc(sideName(w))+' !':w===cfg.color?'Vous avez gagné !':'Monsieur Méninge a gagné'}</h2>`;
     h+=w===0?'<p>Personne ne pouvait plus l’emporter.</p>':`<p>${w===1?'Les Blancs':'Les Noirs'} ont gagné : l’adversaire n’a plus de pion ou ne peut plus bouger.</p>`;
     if(cfg.mode==='ai'){const s=score['l'+cfg.lvl+'_'+cfg.size]||{v:0,d:0,n:0};h+=`<div class="tally"><div><b>${s.v}</b>victoire${s.v>1?'s':''}</div><div><b>${s.d}</b>défaite${s.d>1?'s':''}</div></div><p class="meta">Au niveau ${lvl}, sur le damier ${N}×${N}${s.n?' · '+s.n+' nul'+(s.n>1?'s':''):''}.</p>`}
-    h+=`<div class="row"><button class="btn" id="again">Revanche</button><button class="btn ghost" id="setup">Changer les réglages</button></div>`;
+    h+=cfg.mode==='net'?(T.host?`<div class="row"><button class="btn" id="netAgain">Revanche (on change de couleur)</button></div>`:'<p class="meta">Celui qui a créé la table peut lancer une revanche.</p>'):`<div class="row"><button class="btn" id="again">Revanche</button><button class="btn ghost" id="setup">Changer les réglages</button></div>`;
   }else{
     const t=G.turn;
-    h+=`<div class="turn${me?' me':''}"><i class="${t===1?'w':'b'}"></i><span>${cfg.mode==='duo'?'À '+esc(sideName(t))+' de jouer':me?'À vous de jouer':'Monsieur Méninge réfléchit…'}</span></div>`;
+    h+=`<div class="turn${me?' me':''}"><i class="${t===1?'w':'b'}"></i><span>${cfg.mode==='duo'?'À '+esc(sideName(t))+' de jouer':me?'À vous de jouer':cfg.mode==='net'?'À '+esc(sideName(t))+' de jouer…':'Monsieur Méninge réfléchit…'}</span></div>`;
     const forced=G.moves[0]&&G.moves[0].caps.length;
     if(me&&forced){const n=G.moves[0].caps.length;h+=`<p class="note"><b>Prise obligatoire.</b> ${n>1?`Vous devez prendre ${n} pions (le plus grand nombre possible). Touchez chaque case d’arrivée l’une après l’autre.`:'Touchez le pion entouré, puis la case où il atterrit.'}</p>`}
     else if(me)h+=`<p class="meta">Touchez un de vos pions, puis la case où il doit aller.</p>`;
-    const nm=s=>cfg.mode==='duo'?esc(sideName(s)):s===cfg.color?'vous':'Monsieur Méninge';
+    const nm=s=>cfg.mode==='net'?(s===NETG.my?'vous':esc(sideName(s))):cfg.mode==='duo'?esc(sideName(s)):s===cfg.color?'vous':'Monsieur Méninge';
     h+=`<div class="tally"><div><b>${G.taken[1]}</b>pion${G.taken[1]>1?'s':''} pris par ${nm(1)} (Blancs)</div><div><b>${G.taken[-1]}</b>pion${G.taken[-1]>1?'s':''} pris par ${nm(-1)} (Noirs)</div></div>`;
-    h+=`<div class="row"><button class="btn ghost" id="undo" ${!G.hist.length||G.anim||!me?'disabled':''}>↶ Annuler le coup</button>${cfg.mode==='ai'?`<button class="btn ghost" id="hintB" ${!me||G.anim?'disabled':''}>💡 Un conseil ?</button>`:''}<button class="btn ghost" id="setup">Nouvelle partie</button></div>`;
+    if(cfg.mode!=='net')h+=`<div class="row"><button class="btn ghost" id="undo" ${!G.hist.length||G.anim||!me?'disabled':''}>↶ Annuler le coup</button>${cfg.mode==='ai'?`<button class="btn ghost" id="hintB" ${!me||G.anim?'disabled':''}>💡 Un conseil ?</button>`:''}<button class="btn ghost" id="setup">Nouvelle partie</button></div>`;
   }
   side.innerHTML=h}
 function setupPanel(){
   const p=(k,v)=>cfg[k]===v?'true':'false';
   let h=`<p class="kick">Nouvelle partie</p><h2>On joue aux dames ?</h2>
-  <h3>Adversaire</h3><div class="seg"><button data-k="mode" data-v="ai" aria-pressed="${p('mode','ai')}">Contre Monsieur Méninge</button><button data-k="mode" data-v="duo" aria-pressed="${p('mode','duo')}">À deux</button></div>`;
+  <h3>Adversaire</h3><div class="seg"><button data-k="mode" data-v="ai" aria-pressed="${p('mode','ai')}">Contre Monsieur Méninge</button><button data-k="mode" data-v="duo" aria-pressed="${p('mode','duo')}">À deux, même écran</button><button data-k="mode" data-v="net" aria-pressed="${p('mode','net')}">📱 Chacun son téléphone</button></div>`;
   if(cfg.mode==='ai'){h+=`<h3>Niveau</h3><div class="lv">${LV.map(([v,n,d])=>`<button class="lvb" data-k="lvl" data-v="${v}" aria-pressed="${p('lvl',v)}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
     <h3>Votre couleur</h3><div class="seg"><button data-k="color" data-v="1" aria-pressed="${p('color',1)}">Blancs (je commence)</button><button data-k="color" data-v="-1" aria-pressed="${p('color',-1)}">Noirs</button></div>`}
+  else if(cfg.mode==='net')h+=`<p class="meta" style="margin-top:10px">Chacun joue sur son propre téléphone, côte à côte ou à distance. Celui qui crée la table prend les Blancs. Créez la table ou rejoignez-la juste en dessous.</p>`;
   else h+=`<h3>Les joueurs</h3><div class="pr"><i class="w"></i><input data-n="0" value="${esc(cfg.names[0])}" aria-label="Joueur des Blancs"></div><div class="pr"><i class="b"></i><input data-n="1" value="${esc(cfg.names[1])}" aria-label="Joueur des Noirs"></div><p class="meta">Les Blancs commencent. Passez-vous le téléphone ou la tablette à chaque coup.</p>`;
+  if(cfg.mode==='net'){h+=`<h3>Damier</h3><div class="seg"><button data-k="size" data-v="10" aria-pressed="${p('size',10)}">10 × 10 (classique)</button><button data-k="size" data-v="8" aria-pressed="${p('size',8)}">8 × 8 (plus rapide)</button></div>`;side.innerHTML=h;$('netBox').hidden=false;return}
+  $('netBox').hidden=!NETG.on;
   h+=`<h3>Damier</h3><div class="seg"><button data-k="size" data-v="10" aria-pressed="${p('size',10)}">10 × 10 (classique)</button><button data-k="size" data-v="8" aria-pressed="${p('size',8)}">8 × 8 (plus rapide)</button></div>
   <button class="btn wide" id="go">Commencer la partie</button>`;
   side.innerHTML=h}
@@ -383,6 +388,7 @@ side.addEventListener('click',e=>{const t=e.target,kb=t.closest('[data-k]');
   if(kb){const k=kb.dataset.k,v=kb.dataset.v;cfg[k]=k==='mode'?v:+v;saveCfg();if(k==='size'||k==='color'){N=cfg.size;previewBoard()}setupPanel();return}
   const id=t.closest('button')?.id;
   if(id==='go'||id==='again'){newGame();return}
+  if(id==='netAgain'&&T.host){netNew(true);return}
   if(id==='setup'){G=null;previewBoard();setupPanel();talk('Choisissez vos réglages, et c’est parti !');return}
   if(id==='undo'&&G&&G.hist.length&&!G.anim){let s;do{s=G.hist.pop()}while(G.hist.length&&!human(s.turn));
     Object.assign(G,{b:s.b,ids:s.ids,turn:s.turn,last:s.last,quiet:s.quiet,taken:s.taken,sel:null,part:[],hint:null,over:null});G.moves=genMoves(G.b,G.turn);talk('Coup annulé. Réessayez !');render();if(!human(G.turn))aiTurn();return}
@@ -393,6 +399,34 @@ function previewBoard(){N=cfg.size;const s=startBoard();G=null;
   const tmp={b:s.b,ids:s.ids,turn:1,moves:[],sel:null,part:[],over:{w:0},last:null,hint:null};
   buildBoard();const g0=G;G=tmp;drawPieces();G=g0}
 
+/* ================= Chacun sur son téléphone ================= */
+// L'hôte tient la liste des coups ; chaque téléphone les rejoue sur son damier.
+const NETG={on:false,my:1,names:{},gid:0,applied:0,local:[],queue:Promise.resolve()};
+let H=null; // hôte : {gid,size,ids:{'1':id,'-1':id},names,moves:[]}
+function replay(size,moves){N=size;const s=startBoard();let b=s.b,turn=1;for(const p of moves){const m=genMoves(b,turn).find(x=>x.path.join(',')===p);if(!m)return null;b=play(b,m);turn=-turn}return{b,turn}}
+function netNew(swap){const P=T.players;let ids={'1':P[0].id,'-1':P[1].id},names={'1':P[0].n,'-1':P[1].n};
+  if(swap&&H){ids={'1':H.ids['-1'],'-1':H.ids['1']};names={'1':H.names['-1'],'-1':H.names['1']}}
+  H={gid:(H?H.gid:0)+1,size:cfg.size,ids,names,moves:[]};T.publish(H,{})}
+function netSync(pub,me){
+  NETG.queue=NETG.queue.then(async()=>{
+    const my=pub.ids['1']===me?1:-1;
+    if(pub.gid!==NETG.gid||!NETG.on){NETG.on=true;NETG.gid=pub.gid;NETG.my=my;NETG.names=pub.names;NETG.applied=0;NETG.local=[];cfg.size=pub.size;N=pub.size;
+      const s=startBoard();G={b:s.b,ids:s.ids,turn:1,sel:null,part:[],moves:[],hist:[],last:null,hint:null,over:null,anim:false,quiet:0,taken:{1:0,'-1':0}};G.moves=genMoves(G.b,1);buildBoard();
+      talk(my===1?`C’est parti ! Vous avez les Blancs et vous commencez contre ${pub.names['-1']}.`:`C’est parti ! Vous avez les Noirs. ${pub.names['1']} commence.`);render()}
+    // le damier local a-t-il bien joué les mêmes coups ?
+    const same=NETG.local.every((p,k)=>pub.moves[k]===undefined||pub.moves[k]===p);
+    if(!same){const r=replay(pub.size,pub.moves);if(r){const s=startBoard();G.b=r.b;G.turn=r.turn;G.ids=s.ids;G.moves=genMoves(G.b,G.turn);G.sel=null;G.part=[];buildBoard();NETG.local=pub.moves.slice();NETG.applied=pub.moves.length;render()}return}
+    while(NETG.applied<pub.moves.length){const p=pub.moves[NETG.applied];const m=G.moves.find(x=>x.path.join(',')===p);NETG.applied++;NETG.local.push(p);if(!m)break;await execute(m,'them')}
+  })}
+const T=MMTable.mount({jeu:'dames',box:$('netBox'),min:2,max:2,
+  onMode(on){if(on){if(cfg.mode!=='net'){cfg.mode='net';saveCfg();if(!G)setupPanel()}$('netBox').hidden=false}if(!on){NETG.on=false;NETG.gid=0;H=null;if(cfg.mode==='net'){G=null;previewBoard();setupPanel()}}},
+  onStart(){netNew(false)},
+  onAction(id,a){if(!H||!a||!Array.isArray(a.path))return;const r=replay(H.size,H.moves);if(!r)return;
+    if(H.ids[String(r.turn)]!==id)return;const p=a.path.join(',');if(!genMoves(r.b,r.turn).some(m=>m.path.join(',')===p))return;
+    H.moves.push(p);T.publish(H,{})},
+  onView(pub,priv,me){if(cfg.mode!=='net'){cfg.mode='net';saveCfg()}netSync(pub,me)},
+  exportState:()=>H,importState(st){delete st.__g;H=st;T.publish(H,{})}});
+if((T.active||new URLSearchParams(location.search).get('table'))&&cfg.mode!=='net'){cfg.mode='net';saveCfg()}
 previewBoard();setupPanel();talk('Bonjour ! Une petite partie de dames ?');
 }
 </script>

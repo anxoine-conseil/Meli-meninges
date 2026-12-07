@@ -166,6 +166,7 @@
       N.db.doc(p('etat')).set({ phase: 'jeu', g: N.game, joueurs: players, pub, v: Date.now() }).catch(() => {});
       players.forEach(x => { if (!x.robot && x.id !== T.me) N.db.doc(p('prive/' + x.id)).set({ g: N.game, priv: N.priv[x.id] || null, v: Date.now() }).catch(() => {}); });
       save();
+      if (!box.querySelector('.mmt-bar') || box.querySelector('.mmt-code')) box.innerHTML = inGameBar();
       G.onView(pub, N.priv[T.me] || null, T.me);
     };
     T.restartLobby = function () { if (!T.host) return; N.started = false; publishLobby(); lobby(); save(); };
