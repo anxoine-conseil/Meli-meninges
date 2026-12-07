@@ -3,7 +3,7 @@
 // Transmet les visuels Instagram de ce dossier à Meta Business Suite (ouvert dans un cadre).
 var OK=/^https:\/\/business\.facebook\.com$/;
 addEventListener('message',function(e){
-  if(!OK.test(e.origin)||!e.data||typeof e.data.get!=='string'||!/^instagram-[a-z]+\.jpg$/.test(e.data.get))return;
+  if(!OK.test(e.origin)||!e.data||typeof e.data.get!=='string'||!/^(instagram-[a-z]+\.jpg|jl-[a-z0-9-]+\.(jpg|mp4))$/.test(e.data.get))return;
   fetch(e.data.get).then(function(r){return r.arrayBuffer()}).then(function(b){e.source.postMessage({name:e.data.get,buf:b},e.origin,[b])});
 });
 if(parent!==window)parent.postMessage({relais:1},'*');
