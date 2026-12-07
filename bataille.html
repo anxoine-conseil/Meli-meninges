@@ -275,6 +275,7 @@ main.nav{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
 <div id="cover" hidden></div>
 <script src="mqtt.min.js"></script>
 <script src="loto-relais.js"></script>
+<script src="qrcode.js"></script>
 <script>
 {
 const DEFS=`<linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc6e8"/><stop offset=".7" stop-color="#dcebf3"/><stop offset="1" stop-color="#f6ead2"/></linearGradient><linearGradient id="gV" x1="0" x2="1"><stop offset="0" stop-color="#6e421d"/><stop offset=".3" stop-color="#b9834b"/><stop offset=".65" stop-color="#a26b36"/><stop offset="1" stop-color="#5f3817"/></linearGradient>
@@ -525,11 +526,14 @@ function overHTML(){const W=G.P[G.winner],L=G.P[1-G.winner],acc=p=>p.fired?Math.
 // ---- Deux téléphones ----
 const NET={db:null,uid:null,ready:false,code:null,me:0,doc:null,unsub:null,fleet:null,err:'',busy:false,lastLog:'',resolving:null,starting:false,resume:null};
 const LETTERS='ABCDEFGHJKLMNPQRSTUVWXYZ';
+function navQR(t){try{if(!window.qrcode)return '';const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){return ''}}
 (async()=>{try{let c=window.claude;try{if(!(c&&c.use)&&window.parent!==window)c=window.parent.claude}catch(e){}if(!c||!c.use)throw 0;NET.db=await c.use('db');const u=await c.use('user');NET.uid=u?await u.id():null}catch(e){}
   // Hors de Claude (sur meli-meninges.fr) : un relais Internet public relie les deux téléphones, sans compte ni application
   if(!(NET.db&&NET.uid)&&window.LotoRelais){try{const r=await LotoRelais.connect();NET.db=r.db;NET.uid=r.uid;NET.relais=true}catch(e){NET.db=null}}
   NET.ready=true;NET.ok=!!(NET.db&&NET.uid);
   if(NET.ok){try{const s=JSON.parse(localStorage.getItem('naval-net')||'null');if(s&&s.code){const g=await NET.db.doc('naval/'+s.code).get();const d=g.exists?g.data():null;if(d&&d.phase!=='over'&&(d.host===NET.uid||d.guest===NET.uid))NET.resume=s.code}}catch(e){}}
+  const qp=new URLSearchParams(location.search).get('partie');
+  if(qp&&/^[A-Za-z]{4}$/.test(qp)&&NET.ok){cfg.mode='net';saveCfg();try{history.replaceState(null,'',location.pathname)}catch(e){}setup();const ci=document.getElementById('code');if(ci){ci.value=qp.toUpperCase();const ni=side.querySelector('input[data-p="0"]');if(ni){ni.focus();ni.select()}const jb=document.getElementById('join');if(jb)jb.textContent='Rejoindre la partie '+qp.toUpperCase()}return}
   if(!G&&cfg.mode==='net')setup()})();
 const gref=()=>NET.db.doc('naval/'+NET.code);
 const fref=()=>NET.db.collection('data/users/'+NET.uid).doc('naval-'+NET.code);
@@ -569,8 +573,8 @@ function onGame(d){NET.doc=d;const me=NET.me,op=1-me;G.contact=d.rules.contact;G
   if(d.phase==='battle'&&d.move===me&&d.turn===me&&!G.moving){G.moving=true;G.msel=null;talk(`${G.P[1].name} a raté : la mer est agitée ! Vous pouvez d'abord déplacer un navire intact d'une case.`)}
   render2()}
 function render2(){if(!G||!G.net)return;const d=NET.doc;
-  if(!d||d.phase==='wait'){area.innerHTML=bar()+`<div class="boards one"><div class="bd"><h3>En attente de l'adversaire</h3><div class="codebig">${NET.code||'····'}</div></div></div>`;
-    side.innerHTML=`<p class="kick">Partie sur deux téléphones</p><h2>Code : ${NET.code}</h2><p>Donnez ce code à votre adversaire. Sur son téléphone, il ouvre ce même jeu, choisit « Sur deux téléphones », tape le code et appuie sur « Rejoindre ».</p><p class="meta">La partie commence dès qu'il a rejoint.</p>${NET.err?`<p class="warn">${esc(NET.err)}</p>`:''}<button class="btn ghost" id="quitnet">Annuler</button>`;
+  if(!d||d.phase==='wait'){area.innerHTML=bar()+`<div class="boards one"><div class="bd"><h3>En attente de l'adversaire</h3><div class="codebig">${NET.code||'····'}</div>${NET.code?`<div style="width:min(230px,64vw);margin:8px auto;background:#fff;padding:6px;border-radius:12px">${navQR(location.origin+location.pathname+'?partie='+NET.code)}</div><p class="meta" style="text-align:center">Votre adversaire vise ce QR code avec l’appareil photo de son téléphone.</p>`:''}</div></div>`;
+    side.innerHTML=`<p class="kick">Partie sur deux téléphones</p><h2>Code : ${NET.code}</h2><p>Votre adversaire vise le QR code avec l’appareil photo de son téléphone. Ou bien il ouvre ce même jeu, choisit « Sur deux téléphones », tape le code et appuie sur « Rejoindre ».</p><p class="meta">La partie commence dès qu'il a rejoint.</p>${NET.err?`<p class="warn">${esc(NET.err)}</p>`:''}<button class="btn ghost" id="quitnet">Annuler</button>`;
     if(!d)return;talk('J\'attends votre adversaire… Donnez-lui le code !');return}
   if(d.phase==='place'){const mine=d['ready'+NET.me];
     if(!mine&&!NET.fleet){if(!area.querySelector('.boards.one .board.live'))place();return}
