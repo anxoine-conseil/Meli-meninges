@@ -651,7 +651,7 @@ function setup(){H=null;crowdMood='';document.querySelector('main').classList.re
   <p class="meta" style="margin-top:8px">${n} question${n>1?'s':''} avec ces réglages.</p>
   <button class="btn wide" id="go"${n<4?' disabled':''}>${n<4?'Choisissez au moins un thème':'Commencer la partie'}</button>
   <div class="hp" style="--pc:#3d5a99;margin-top:18px"><h4><span>📱 Chacun sur son téléphone</span></h4><p style="margin:6px 0">Jouez à plusieurs, chacun sur <b>son propre téléphone</b>, côte à côte ou à distance : personne ne voit la réponse des autres.</p>
-  <div class="row"><button class="btn" id="netNew">Créer une table</button><button class="btn ghost" id="netJoin">Rejoindre avec un code</button></div>${(()=>{const sv=netSaved();return sv&&sv.host?`<button class="btn ghost" id="netResume">Reprendre ma table ${esc(sv.code)}</button>`:''})()}</div>`;
+  <div class="row"><button class="btn" id="netNew">Créer une table</button><button class="btn ghost" id="netJoin">Rejoindre avec un code</button></div><p style="margin:10px 0 0"><a href="jouer-en-groupe.html" target="_top" style="font-weight:600">📖 Voir la BD : comment jouer en groupe</a></p>${(()=>{const sv=netSaved();return sv&&sv.host?`<button class="btn ghost" id="netResume">Reprendre ma table ${esc(sv.code)}</button>`:''})()}</div>`;
 }
 function start(){cfg.names=cfg.names.map((n,i)=>n.trim()||('Joueur '+(i+1)));saveCfg();
   H={P:cfg.names.map((n,i)=>({n,c:PCOL[i],e:0,ok:0,ans:null,fresh:false})),n:0,over:false,deck:[]};next()}
@@ -843,6 +843,7 @@ side.addEventListener('click',e=>{const b=e.target.closest('[data-na]');if(b)net
 <li>Les autres visent le QR code avec l’appareil photo de leur téléphone, ou ouvrent le Pendu, touchent « <b>Rejoindre avec un code</b> » et tapent le code avec leur prénom.</li>
 <li>Celui qui a créé la table choisit le niveau et lance la partie. Chacun répond sur son téléphone : personne ne voit la réponse des autres avant la fin de la question.</li>
 <li>Il faut une connexion internet (wifi ou réseau mobile). On peut jouer côte à côte comme à distance, jusqu’à 8 joueurs.</li></ol>
+<p>Une petite bande dessinée explique tout : <a href="jouer-en-groupe.html" target="_top">Jouer en groupe</a>.</p>
 <h3>Qui gagne ?</h3>
 <p>Au bout de <b>8 erreurs</b>, le joueur est pendu et la partie s'arrête : Monsieur Méninge tire le levier devant le public ! Le classement va de celui qui a fait le moins d'erreurs au pendu. Seul, on joue jusqu'à être pendu et on essaie de battre son record de bonnes réponses.</p><button class="btn wide rok" type="button">J'ai compris, on joue !</button></div></div>
 <script>
