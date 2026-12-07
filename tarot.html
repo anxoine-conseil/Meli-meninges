@@ -197,6 +197,8 @@ button:focus-visible{outline:3px solid #ffd85e;outline-offset:2px}
   .dogLab{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.netsec{max-width:640px;margin:16px auto 8px;background:#fffaf0;color:#2b1d0e;border-radius:16px;padding:14px 16px}
+.netsec a{color:#183b5e}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="d3fcb17e-2f90-43fc-babc-f3997557076d" data-domains="meli-meninges.fr,www.meli-meninges.fr"></script>
 </head>
@@ -225,10 +227,11 @@ button:focus-visible{outline:3px solid #ffd85e;outline-offset:2px}
     <div class="you" id="seat0"></div>
     <div class="hand" id="hand" aria-label="Vos cartes"></div>
   </section>
+  <section class="netsec" id="netBox" aria-label="Jouer chacun sur son téléphone"></section>
 </main>
 
 <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
-
+<script src="table-relais.js"></script>
 <script>
 "use strict";
 /* =========================================================
@@ -238,7 +241,11 @@ button:focus-visible{outline:3px solid #ffd85e;outline-offset:2px}
    Cartes : {s:'S'|'H'|'D'|'C', r:1..14} ; atouts {s:'T', r:1..21} ; Excuse {s:'X', r:0}
    ========================================================= */
 const $ = id => document.getElementById(id);
-const NAMES = ['Vous', 'Marcel', 'Simone', 'Albert'];
+let NAMES = ['Vous', 'Marcel', 'Simone', 'Albert'];
+const SOLO_NAMES = NAMES.slice();
+let NETON = false, T = null, HUM = [true, false, false, false], SEATS = [], SENT = false, SHOWN = -1, PICK = [];
+const isHuman = p => NETON ? !!HUM[p] : p === 0;
+const netGuest = () => NETON && T && !T.host;
 const WHERE = ['', 'à votre droite', 'en face', 'à votre gauche'];
 const SUITS = ['S', 'H', 'C', 'D'];                 // ordre d'affichage : couleurs alternées
 const SUIT_NAME = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
@@ -294,7 +301,7 @@ let timer = null;
 const wait = (ms, fn) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 let totals = [0, 0, 0, 0], history = [], dealer = 3;
 try { const s = JSON.parse(localStorage.getItem('mm-tarot') || 'null'); if (s) { totals = s.totals; history = s.history || []; dealer = s.dealer ?? 3; } } catch (e) {}
-const save = () => { try { localStorage.setItem('mm-tarot', JSON.stringify({ totals, history: history.slice(-30), dealer })); } catch (e) {} };
+const save = () => { if (NETON) return; try { localStorage.setItem('mm-tarot', JSON.stringify({ totals, history: history.slice(-30), dealer })); } catch (e) {} };
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function sortHand(h) {
@@ -355,7 +362,7 @@ function bidStep() {
   if (G.phase !== 'bid') return;
   const p = G.turn;
   if (G.bids[p] !== null) return endBids();
-  if (p === 0) { G.msg = 'À vous de parler. Que voulez-vous annoncer ?'; render(); return; }
+  if (isHuman(p)) { G.msg = p === 0 ? 'À vous de parler. Que voulez-vous annoncer ?' : NAMES[p] + ' réfléchit…'; render(); return; }
   G.msg = NAMES[p] + ' réfléchit…'; render();
   wait(800, () => { doBid(p, botBid(p)); });
 }
@@ -378,7 +385,7 @@ function endBids() {
   if (G.best <= 1) {
     G.msg = `${who} : ${C.name}. Voici le chien.`;
     render();
-    if (G.taker !== 0) wait(2600, botDiscard);
+    if (!isHuman(G.taker)) wait(2600, botDiscard);
   } else {
     G.msg = `${who} : ${C.name}. Le chien reste caché.`;
     G.won[G.best === 2 ? 0 : 1].push(...G.dog);
@@ -392,8 +399,8 @@ const canDiscard = (c, h) => {
   if (isTrump(c)) return h.filter(x => !isTrump(x) && !isExcuse(x) && x.r !== 14).length < 6;   // atout seulement s'il n'y a pas d'autre choix
   return true;
 };
-function takeDog() {
-  G.hands[0].push(...G.dog); sortHand(G.hands[0]);
+function takeDog(p = 0) {
+  G.hands[p].push(...G.dog); sortHand(G.hands[p]);
   G.phase = 'ecart'; G.picked = [];
   G.msg = 'Touchez 6 cartes à mettre à l’écart (ni Roi, ni bout). Elles comptent pour vous.';
   render();
@@ -413,10 +420,10 @@ function botDiscard() {
   render();
   wait(1100, startPlay);
 }
-function confirmEcart() {
-  const h = G.hands[0];
-  const ec = G.picked.map(i => h[i]);
-  G.hands[0] = h.filter((c, i) => !G.picked.includes(i));
+function confirmEcart(p = 0, cards) {
+  const h = G.hands[p];
+  const ec = cards || G.picked.map(i => h[i]);
+  G.hands[p] = h.filter(c => !ec.some(x => same(x, c)));
   G.won[0].push(...ec);
   G.ecart = ec; G.picked = [];
   startPlay();
@@ -467,8 +474,8 @@ const played = [];  // cartes déjà tombées (pour les robots)
 function playStep() {
   if (G.phase !== 'play') return;
   const p = G.turn;
-  if (p === 0) {
-    G.msg = whyRule(G.hands[0], G.trick);
+  if (isHuman(p)) {
+    G.msg = p === 0 ? whyRule(G.hands[0], G.trick) : NAMES[p] + ' joue…';
     render(); return;
   }
   G.msg = NAMES[p] + ' joue…'; render();
@@ -607,6 +614,7 @@ function finish() {
   G.msg = (ok ? 'Contrat réussi' : 'Contrat chuté') + ' !';
   render();
   wait(900, showResult);
+  SHOWN = history.length;
 }
 function showResult() {
   const R = G.result, C = CONTRACTS[G.best];
@@ -621,7 +629,7 @@ function showResult() {
       Le preneur marque trois fois ce score, chaque défenseur une fois.</p>
     <p style="font-size:1.15rem"><b>Pour vous cette donne : ${you > 0 ? '+' : ''}${you}</b></p>
     ${scoreTable()}
-    <div class="row"><button class="act quiet" data-close>Voir le tapis</button><button class="act main" data-next>Donne suivante</button></div>`);
+    <div class="row"><button class="act quiet" data-close>Voir le tapis</button>${netGuest() ? '<span style="align-self:center">Le meneur de la table lance la donne suivante.</span>' : '<button class="act main" data-next>Donne suivante</button>'}</div>`);
 }
 function scoreTable() {
   const order = [0, 1, 2, 3].sort((a, b) => totals[b] - totals[a]);
@@ -670,7 +678,7 @@ function renderTrick() {
     s.append(cardEl(x.c));
     t.append(s);
   }
-  if (G.phase === 'collect') t.onclick = () => collect(G.hands[0].length === 0); else t.onclick = null;
+  if (G.phase === 'collect' && !netGuest()) t.onclick = () => collect(G.hands[0].length === 0); else t.onclick = null;
 }
 function renderInfo() {
   const i = $('info'), parts = [];
@@ -678,9 +686,8 @@ function renderInfo() {
   if (G.best >= 0 && G.phase !== 'bid') parts.push(`<span class="chip">Contrat : <b>${CONTRACTS[G.best].short || CONTRACTS[G.best].name}</b> par ${G.taker === 0 ? 'vous' : NAMES[G.taker]}</span>`);
   if (['play', 'collect', 'end'].includes(G.phase)) {
     parts.push(`<span class="chip">Pli <b>${Math.min(18, G.tricks + (G.phase === 'play' ? 1 : 0))}</b> / 18</span>`);
-    const k = G.taker === 0 ? 0 : 1, mine = G.won[k].filter(c => !G.dog.some(x => same(x, c)) || G.best <= 1);
-    const pts = mine.reduce((a, c) => a + value(c), 0) + G.excuseAdj[k];
-    parts.push(`<span class="chip">${k ? 'Points de la défense' : 'Vos points'} : <b>${fmt(pts)}</b> · bouts : <b>${mine.filter(isBout).length}</b></span>`);
+    const k = G.taker === 0 ? 0 : 1, cp = campPts(k);
+    parts.push(`<span class="chip">${k ? 'Points de la défense' : 'Vos points'} : <b>${fmt(cp.pts)}</b> · bouts : <b>${cp.bouts}</b></span>`);
   }
   if (G.phase === 'bid' && G.turn === 0) {
     const h = G.hands[0];
@@ -694,9 +701,9 @@ function btn(label, fn, cls = '') {
 }
 function renderActions() {
   const a = $('actions'); a.replaceChildren();
-  if (G.phase === 'bid' && G.turn === 0 && G.bids[0] === null) {
-    a.append(btn('Passe', () => doBid(0, -1), 'quiet'));
-    CONTRACTS.forEach((C, k) => { const b = btn(C.short || C.name, () => doBid(0, k), k === 1 ? 'main' : ''); b.disabled = k <= G.best; a.append(b); });
+  if (G.phase === 'bid' && G.turn === 0 && G.bids[0] === null && !SENT) {
+    a.append(btn('Passe', () => myBid(-1), 'quiet'));
+    CONTRACTS.forEach((C, k) => { const b = btn(C.short || C.name, () => myBid(k), k === 1 ? 'main' : ''); b.disabled = k <= G.best; a.append(b); });
     const tip = btn('Un conseil ?', () => {
       const s = handStrength(G.hands[0]);
       const w = s >= 82 ? 3 : s >= 70 ? 2 : s >= 56 ? 1 : s >= 46 ? 0 : -1;
@@ -705,16 +712,16 @@ function renderActions() {
     }, 'quiet');
     a.append(tip);
   }
-  if (G.phase === 'allpass') a.append(btn('Redistribuer', newDeal, 'main'));
-  if (G.phase === 'dog' && G.taker === 0 && G.best <= 1) a.append(btn('Prendre le chien dans ma main', takeDog, 'main'));
-  if (G.phase === 'ecart') {
-    const b = btn(G.picked.length === 6 ? 'Valider l’écart' : `Valider l’écart (${G.picked.length}/6)`, confirmEcart, 'main'); b.disabled = G.picked.length !== 6; a.append(b);
+  if (G.phase === 'allpass' && !netGuest()) a.append(btn('Redistribuer', newDeal, 'main'));
+  if (G.phase === 'dog' && G.taker === 0 && G.best <= 1 && !SENT) a.append(btn('Prendre le chien dans ma main', myTakeDog, 'main'));
+  if (G.phase === 'ecart' && G.taker === 0 && !SENT) {
+    const b = btn(G.picked.length === 6 ? 'Valider l’écart' : `Valider l’écart (${G.picked.length}/6)`, myEcart, 'main'); b.disabled = G.picked.length !== 6; a.append(b);
     if (G.picked.length) a.append(btn('Tout reprendre', () => { G.picked = []; render(); }, 'quiet'));
   }
-  if (G.phase === 'play' && G.turn === 0) a.append(btn('Un conseil ?', () => { G.hint = botCard(0); render(); }, 'quiet'));
+  if (G.phase === 'play' && G.turn === 0 && !SENT) a.append(btn('Un conseil ?', () => { G.hint = botCard(0); render(); }, 'quiet'));
   if (['play', 'collect'].includes(G.phase) && G.lastTrick) a.append(btn('Dernier pli', showLast, 'quiet'));
-  if (G.phase === 'collect') a.append(btn('Continuer', () => collect(G.hands[0].length === 0), ''));
-  if (G.phase === 'end') { a.append(btn('Voir le résultat', showResult, 'quiet')); a.append(btn('Donne suivante', newDeal, 'main')); }
+  if (G.phase === 'collect' && !netGuest()) a.append(btn('Continuer', () => collect(G.hands[0].length === 0), ''));
+  if (G.phase === 'end') { a.append(btn('Voir le résultat', showResult, 'quiet')); if (!netGuest()) a.append(btn('Donne suivante', newDeal, 'main')); }
 }
 function renderHand() {
   const box = $('hand'); box.replaceChildren();
@@ -727,7 +734,7 @@ function renderHand() {
   let rows = 1;
   if (n > 1 && (W - cw) / (n - 1) < cw * .4) rows = 2;
   const perRow = Math.ceil(n / rows);
-  const legal = G.phase === 'play' && G.turn === 0 ? legalCards(h, G.trick) : null;
+  const legal = G.phase === 'play' && G.turn === 0 && !SENT ? legalCards(h, G.trick) : null;
   for (let r = 0; r < rows; r++) {
     const row = document.createElement('div'); row.className = 'hrow';
     const slice = h.slice(r * perRow, (r + 1) * perRow);
@@ -741,8 +748,8 @@ function renderHand() {
         b.classList.add(legal ? (ok ? 'ok' : 'no') : 'idle');
         b.disabled = !ok;
         if (G.hint && same(G.hint, c)) b.classList.add('hint');
-        b.onclick = () => { if (ok && G.turn === 0 && G.phase === 'play') playCard(0, c); };
-      } else if (G.phase === 'ecart') {
+        b.onclick = () => { if (ok && G.turn === 0 && G.phase === 'play' && !SENT) myCard(c); };
+      } else if (G.phase === 'ecart' && G.taker === 0 && !SENT) {
         const can = canDiscard(c, h), on = G.picked.includes(i);
         b.classList.add(on ? 'pick' : can ? 'ok' : 'no');
         b.disabled = !can;
@@ -761,10 +768,12 @@ function renderHand() {
 }
 function render() {
   if (!G) return;
-  saveDeal();
-  $('status').textContent = G.msg;
+  if (!NETON) saveDeal();
+  if (NETON && G.phase === 'ecart' && G.taker === 0) PICK = G.picked.slice();
+  $('status').textContent = NETON ? deriveMsg() : G.msg;
   for (let p = 0; p < 4; p++) seatHTML(p);
   renderTrick(); renderInfo(); renderActions(); renderHand();
+  if (NETON && T && T.host) netPublish();
 }
 
 /* ---------- fenêtres ---------- */
@@ -772,7 +781,7 @@ function openSheet(html) { $('sheet').innerHTML = html; $('modal').hidden = fals
 function closeSheet() { $('modal').hidden = true; }
 $('modal').addEventListener('click', e => {
   if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeSheet();
-  if (e.target.closest('[data-next]')) { newDeal(); }
+  if (e.target.closest('[data-next]') && !netGuest()) { newDeal(); }
   if (e.target.closest('[data-reset]')) { totals = [0, 0, 0, 0]; history = []; save(); showScores(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
@@ -790,6 +799,7 @@ function showScores() {
 function showRules() {
   openSheet(`<h2>Comment jouer au tarot</h2>
   <p>Vous jouez à quatre : vous, Marcel (à droite), Simone (en face) et Albert (à gauche). Chacun reçoit 18 cartes ; 6 cartes forment le <b>chien</b>.</p>
+  <p><b>📱 Chacun sur son téléphone :</b> en bas de la page, touchez « Créer une table ». Les autres visent le QR code avec l’appareil photo de leur téléphone. De 2 à 4 personnes : les places libres sont tenues par le téléphone.</p>
   <h3>1. Les enchères</h3>
   <p>Chacun à son tour passe ou annonce un contrat, toujours plus haut que le précédent : <b>Petite</b>, <b>Garde</b>, <b>Garde sans</b> le chien, <b>Garde contre</b> le chien. Celui qui annonce le plus haut devient le <b>preneur</b> et joue seul contre les trois autres. Le bouton « Un conseil ? » vous aide à décider.</p>
   <h3>2. Le chien et l’écart</h3>
@@ -835,7 +845,7 @@ function resumeDeal() {
   }, 1600);
   return true;
 }
-addEventListener('pagehide', saveDeal);
+addEventListener('pagehide', () => { if (!NETON) saveDeal(); });
 /* ---------- astuce : tourner le téléphone ---------- */
 (function () {
   const tip = $('rot'), mq = matchMedia('(orientation: portrait) and (max-width: 600px)');
@@ -845,7 +855,132 @@ addEventListener('pagehide', saveDeal);
   addEventListener('orientationchange', () => setTimeout(() => { if (!mq.matches) { off = true; try { localStorage.setItem('mm-tarot-rot', '1'); } catch (e) {} } upd(); G && renderHand(); }, 300));
   (mq.addEventListener ? mq.addEventListener('change', upd) : mq.addListener(upd)); upd();
 })();
-if (!resumeDeal()) newDeal();
+/* =========================================================
+   CHACUN SUR SON TÉLÉPHONE
+   Le meneur (siège 0) fait tourner la donne ; chaque invité reçoit sa main et voit la table tournée.
+   ========================================================= */
+const ROBOTS = ['Marcel', 'Simone', 'Albert', 'Lucien'];
+function campPts(k) {
+  if (G.campPts) return G.campPts[k];
+  const mine = G.won[k].filter(c => !G.dog.some(x => same(x, c)) || G.best <= 1);
+  return { pts: mine.reduce((a, c) => a + value(c), 0) + G.excuseAdj[k], bouts: mine.filter(isBout).length };
+}
+function deriveMsg() {
+  const g = G, C = g.best >= 0 ? CONTRACTS[g.best] : null;
+  if (g.phase === 'bid') {
+    if (g.turn === 0 && g.bids[0] === null) return SENT ? 'Annonce envoyée…' : 'À vous de parler. Que voulez-vous annoncer ?';
+    if (g.bids.every(b => b === null)) return `${dealer === 0 ? 'Vous distribuez' : NAMES[dealer] + ' distribue'}. Les enchères commencent : ${NAMES[g.turn]} réfléchit…`;
+    return NAMES[g.turn] + ' réfléchit…';
+  }
+  if (g.phase === 'allpass') return 'Tout le monde a passé : on redistribue.' + (netGuest() ? ' Le meneur redonne les cartes.' : '');
+  const who = g.taker === 0 ? 'Vous prenez' : NAMES[g.taker] + ' prend';
+  if (g.phase === 'dog') return g.best <= 1 ? `${who} : ${C.name}. Voici le chien.` + (g.taker === 0 ? (SENT ? '' : ' Touchez « Prendre le chien dans ma main ».') : ` ${NAMES[g.taker]} va faire son écart.`) : `${who} : ${C.name}. Le chien reste caché.`;
+  if (g.phase === 'ecart') return g.taker === 0 ? (SENT ? 'Écart envoyé…' : g.picked.length === 6 ? 'Votre écart est prêt : touchez « Valider l’écart ».' : `Touchez ${6 - g.picked.length} carte${6 - g.picked.length > 1 ? 's' : ''} à mettre à l’écart (ni Roi, ni bout). Elles comptent pour vous.`) : `${NAMES[g.taker]} fait son écart…`;
+  if (g.phase === 'play') {
+    if (g.turn === 0) return SENT ? 'Carte jouée…' : whyRule(g.hands[0], g.trick);
+    if (!g.trick.length && g.tricks === 0) return `${NAMES[g.turn]} entame le premier pli.`;
+    return NAMES[g.turn] + ' joue…';
+  }
+  if ((g.phase === 'collect' || g.phase === 'collecting') && g.lastTrick) {
+    const w = g.lastTrick.w, pts = g.lastTrick.cards.reduce((a, x) => a + value(x.c), 0);
+    return (w === 0 ? 'Vous remportez le pli' : NAMES[w] + ' remporte le pli') + ` (${fmt(pts)} pt${pts > 1 ? 's' : ''}).`;
+  }
+  if (g.phase === 'end' && g.result) return (g.result.ok ? 'Contrat réussi' : 'Contrat chuté') + ' !';
+  return g.msg || '';
+}
+function myBid(b) { if (netGuest()) { SENT = true; T.act({ t: 'bid', b }); render(); } else doBid(0, b); }
+function myCard(c) { if (netGuest()) { SENT = true; T.act({ t: 'card', c }); render(); } else playCard(0, c); }
+function myTakeDog() { if (netGuest()) { SENT = true; T.act({ t: 'dog' }); render(); } else takeDog(0); }
+function myEcart() {
+  if (G.picked.length !== 6) return;
+  if (netGuest()) { const cards = G.picked.map(i => G.hands[0][i]); SENT = true; PICK = []; T.act({ t: 'ecart', cards }); render(); }
+  else confirmEcart(0);
+}
+function netPublish() {
+  const showDog = G.best <= 1 && G.phase !== 'bid' || G.phase === 'end';
+  const pubG = { ...G, hands: undefined, hint: null, picked: [], ecart: [], counts: G.hands.map(h => h.length),
+    dog: showDog ? G.dog : [], won: undefined, campPts: [campPts(0), campPts(1)] };
+  const priv = {};
+  SEATS.forEach((p, i) => { if (p && !p.robot) priv[p.id] = { seat: i, hand: G.hands[i] }; });
+  T.publish({ G: pubG, names: SEATS.map(p => p.n), totals, history: history.slice(-10), dealer, played }, priv);
+}
+function netView(pub, priv) {
+  const k = priv.seat, r = a => (a == null || a < 0 ? a : (a - k + 4) % 4), rs = arr => [0, 1, 2, 3].map(i => arr[(i + k) % 4]);
+  const P = JSON.parse(JSON.stringify(pub.G));
+  const g = { ...P };
+  g.hands = [0, 1, 2, 3].map(rel => rel === 0 ? priv.hand : Array(P.counts[(rel + k) % 4]).fill(null));
+  g.bids = rs(P.bids);
+  g.turn = r(P.turn); g.leader = r(P.leader); g.taker = r(P.taker);
+  g.winnerSeat = P.winnerSeat == null ? null : r(P.winnerSeat);
+  g.trick = P.trick.map(x => ({ p: r(x.p), c: x.c }));
+  g.lastTrick = P.lastTrick ? { cards: P.lastTrick.cards.map(x => ({ p: r(x.p), c: x.c })), w: r(P.lastTrick.w) } : null;
+  g.won = [[], []];
+  if (P.result) g.result = { ...P.result, delta: rs(P.result.delta) };
+  // l'écart en cours de choix reste sur ce téléphone
+  g.picked = g.phase === 'ecart' && g.taker === 0 ? PICK.filter(i => i < priv.hand.length) : [];
+  totals = rs(pub.totals); dealer = r(pub.dealer);
+  history = (pub.history || []).map(x => ({ ...x, taker: r(x.taker), delta: rs(x.delta) }));
+  played.length = 0; played.push(...(pub.played || []));
+  NAMES = [0, 1, 2, 3].map(rel => rel === 0 ? 'Vous' : pub.names[(rel + k) % 4]);
+  G = g; SENT = false;
+  render();
+  if (G.phase === 'end' && SHOWN !== history.length) { SHOWN = history.length; setTimeout(showResult, 900); }
+}
+function netStart(players) {
+  const order = [0, 2, 1, 3]; SEATS = [];
+  players.forEach((p, i) => { SEATS[order[i]] = { ...p }; });
+  const used = new Set(players.map(p => p.n.toLowerCase())), free = ROBOTS.filter(n => !used.has(n.toLowerCase()));
+  for (let i = 0; i < 4; i++) if (!SEATS[i]) SEATS[i] = { id: 'robot' + i, n: free.shift() || 'Robot', robot: true };
+  HUM = SEATS.map(p => !p.robot);
+  NAMES = SEATS.map((p, i) => (i === 0 ? 'Vous' : p.n));
+  totals = [0, 0, 0, 0]; history = []; dealer = 3; SHOWN = -1;
+  newDeal();
+}
+function netAction(id, a) {
+  const seat = SEATS.findIndex(p => p && p.id === id);
+  if (seat <= 0 || !G || !a) return;
+  if (a.t === 'bid' && G.phase === 'bid' && G.turn === seat && G.bids[seat] === null) {
+    const b = +a.b;
+    if (b === -1 || (b >= 0 && b <= 3 && b > G.best)) doBid(seat, b);
+  } else if (a.t === 'dog' && G.phase === 'dog' && G.taker === seat && G.best <= 1) takeDog(seat);
+  else if (a.t === 'ecart' && G.phase === 'ecart' && G.taker === seat && Array.isArray(a.cards) && a.cards.length === 6) {
+    const h = G.hands[seat], cards = a.cards.map(c => h.find(x => same(x, c))).filter(Boolean);
+    if (cards.length === 6 && new Set(cards).size === 6 && cards.every(c => canDiscard(c, h))) confirmEcart(seat, cards);
+  } else if (a.t === 'card' && G.phase === 'play' && G.turn === seat && a.c) {
+    const c = G.hands[seat].find(x => same(x, a.c));
+    if (c && legalCards(G.hands[seat], G.trick).some(x => same(x, c))) playCard(seat, c);
+  } else render();
+}
+function clearTable() {
+  clearTimeout(timer); closeSheet(); G = null;
+  ['seat0', 'seat1', 'seat2', 'seat3', 'trick', 'info', 'actions', 'hand'].forEach(id => { $(id).replaceChildren(); });
+  $('status').textContent = 'Préparez la table juste en dessous : le meneur lance la partie quand tout le monde est là.';
+}
+T = MMTable.mount({
+  jeu: 'tarot', box: $('netBox'), min: 2, max: 4,
+  note: 'De 2 à 4 personnes : les places libres sont tenues par Marcel, Simone ou Albert, que le téléphone fait jouer. Chacun joue pour soi.',
+  onMode(on) {
+    if (on) { NETON = true; clearTable(); }
+    else {
+      NETON = false; HUM = [true, false, false, false]; NAMES = SOLO_NAMES.slice(); SENT = false;
+      try { const s = JSON.parse(localStorage.getItem('mm-tarot') || 'null'); totals = s ? s.totals : [0, 0, 0, 0]; history = s ? s.history || [] : []; dealer = s ? s.dealer ?? 3 : 3; } catch (e) { totals = [0, 0, 0, 0]; history = []; }
+      newDeal();
+    }
+  },
+  onStart: netStart,
+  onAction: netAction,
+  onView(pub, priv) { if (!priv || T.host) return; netView(pub, priv); },
+  exportState: () => ({ G, SEATS, totals, history, dealer, played: played.slice() }),
+  importState(st) {
+    SEATS = st.SEATS; HUM = SEATS.map(p => !p.robot); NAMES = SEATS.map((p, i) => (i === 0 ? 'Vous' : p.n));
+    G = st.G; totals = st.totals; history = st.history; dealer = st.dealer; played.length = 0; played.push(...(st.played || []));
+    NETON = true; if (G.phase === 'collecting') G.phase = 'collect';
+    render();
+    setTimeout(() => { if (G.phase === 'bid') bidStep(); else if (G.phase === 'dog' && !isHuman(G.taker)) botDiscard(); else if (G.phase === 'play') playStep(); else if (G.phase === 'collect') collect(G.hands[0].length === 0); }, 800);
+  }
+});
+if (!T.active && !new URLSearchParams(location.search).get('table')) { if (!resumeDeal()) newDeal(); }
+else if (!T.active) clearTable();
 </script>
 </body>
 </html>
