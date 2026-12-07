@@ -64,8 +64,9 @@ details summary{font-weight:800;cursor:pointer}
 <body>
 <div class="wrap">
   <div><h1>Les familles de <em>fleurs</em></h1><p class="sub">« Dans la famille Rose, je voudrais la bleue ! » Réunissez les 5 couleurs d’une fleur.</p></div>
-  <div class="chips"><span class="lb">Adversaires :</span><button class="chip" data-opp="1" type="button">1</button><button class="chip" data-opp="2" type="button">2</button><button class="chip" data-opp="3" type="button">3</button><button class="chip" id="again" type="button" style="margin-left:auto">Nouvelle partie</button></div>
+  <div class="chips" id="soloBar"><span class="lb">Adversaires :</span><button class="chip" data-opp="1" type="button">1</button><button class="chip" data-opp="2" type="button">2</button><button class="chip" data-opp="3" type="button">3</button><button class="chip" id="again" type="button" style="margin-left:auto">Nouvelle partie</button></div>
 
+  <div id="gameArea" style="display:flex;flex-direction:column;gap:12px">
   <div class="opps" id="opps"></div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
   <ul class="log" id="log"></ul>
@@ -83,7 +84,9 @@ details summary{font-weight:800;cursor:pointer}
     <div style="margin-top:10px"><span class="lb">Vos familles complètes</span><div class="done" id="mine" style="margin-top:6px"></div></div>
   </section>
 
-  <div class="end hidden" id="end"><img id="endImg" src="mascotte/eureka.png" alt=""><h2 id="endT"></h2><table id="endTab"></table><button class="btn" id="again2" type="button">Rejouer</button></div>
+  <div class="end hidden" id="end"><img id="endImg" src="mascotte/eureka.png" alt=""><h2 id="endT"></h2><table id="endTab"></table><button class="btn" id="again2" type="button">Rejouer</button><p id="endWait" class="hidden" style="margin:8px 0 0;color:var(--soft)">Le meneur de la table peut lancer une revanche.</p></div>
+  </div>
+  <section class="panel" id="netBox"></section>
 
   <details><summary>📖 La règle du jeu</summary>
     <p style="margin:8px 0 4px"><b>Le but :</b> réunir le plus de familles. Une famille, c’est une fleur dans ses 5 couleurs : rouge, jaune, verte, bleue et violette. Il y a 8 familles : Narcisse, Anémone, Gerbera, Œillet, Tulipe, Jacinthe, Pivoine et Rose.</p>
@@ -95,10 +98,12 @@ details summary{font-weight:800;cursor:pointer}
       <li>Dès qu’un joueur a les 5 couleurs d’une fleur, il pose sa famille.</li>
       <li>Quand les 8 familles sont posées, celui qui en a le plus a gagné.</li>
     </ol>
+    <p style="margin:6px 0 0"><b>Chacun sur son téléphone :</b> touchez « Créer une table ». Les autres visent le QR code avec l’appareil photo de leur téléphone, ou touchent « Rejoindre avec un code ». De 2 à 4 joueurs ; s’il manque du monde, le meneur peut ajouter Monsieur Méninge, Capucine ou Basile.</p>
     <p style="margin:6px 0 0">💡 Écoutez bien les questions des autres : si Capucine demande une Rose, c’est qu’elle en a une !</p>
   </details>
   <p class="sub" style="text-align:center;font-size:13px">40 cartes : 8 fleurs en 5 couleurs. Dessins : Jean-Louis Anxoine.</p>
 </div>
+<script src="table-relais.js"></script>
 <script>
 (() => {
 'use strict';
@@ -114,168 +119,246 @@ const src = (f, c) => `cartes-fleurs/${FLEURS[f].k}-${c}.webp`;
 const col = (f, c) => FLEURS[f].f ? (FEM[c] || c) : c;            // couleur accordée
 const art = f => /^[AEIOUÉŒ]/.test(FLEURS[f].n) ? 'l’' : FLEURS[f].f ? 'la ' : 'le ';
 const nomC = (f, c) => `${art(f)}${FLEURS[f].n} ${col(f, c)}`;
-const NOMS = ['Vous', 'Monsieur Méninge', 'Capucine', 'Basile'];
+const ROBOTS = ['Monsieur Méninge', 'Capucine', 'Basile'];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let nOpp = 1; try { nOpp = +localStorage.getItem('mm-familles-adv') || 1; } catch (e) {}
-let P, deck, turn, busy, over, sel, memo, logL, newCard, nope;
 
-function newGame() {
-  deck = shuffle(FLEURS.flatMap((_, f) => COULS.map(c => ({ f, c }))));
-  const n = nOpp + 1, per = n === 2 ? 7 : 6;
-  P = NOMS.slice(0, n).map(name => ({ name, hand: deck.splice(0, per), fams: [] }));
-  memo = P.map(() => new Set()); nope = new Set();   // nope : « tel joueur n’a pas telle carte »   // familles que chaque joueur a déjà demandées (donc qu’il possède)
-  turn = 0; busy = false; over = false; sel = { who: n === 2 ? 1 : null, f: null, c: null }; logL = []; newCard = null;
-  document.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.opp === nOpp));
-  $('end').classList.add('hidden');
-  P.forEach((_, i) => layDown(i, true));
-  say('À vous de commencer : choisissez à qui demander, la famille, puis la couleur.');
-  render();
+/* ================= le moteur (seul, ou sur le téléphone qui mène la table) =================
+   P[i] = { name, id, robot, hand, fams } ; ev = journal des événements, mis en mots pour chaque joueur */
+let S = null;     // état complet de la partie
+let NET = false;  // partie à plusieurs téléphones ?
+let T = null;     // la table
+let V = null;     // ce que ce téléphone affiche : { pub, priv, me }
+let sel = { who: null, f: null, c: null };
+let aiTimer = null;
+
+function newGame(players) {
+  const deck = shuffle(FLEURS.flatMap((_, f) => COULS.map(c => ({ f, c }))));
+  const n = players.length, per = n === 2 ? 7 : 6;
+  S = { P: players.map(p => ({ ...p, hand: deck.splice(0, per), fams: [] })), deck, turn: 0, over: false,
+        memo: players.map(() => []), nope: [], ev: [], seq: 0, newCard: {} };
+  S.P.forEach((_, i) => layDown(i, true));
+  sel = { who: null, f: null, c: null };
+  push({ k: 'start' });
+  afterMove();
 }
-function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (k ? ' ' + k : ''); }
-function log(t) { logL.unshift(t); logL = logL.slice(0, 3); $('log').innerHTML = logL.map(x => `<li>· ${x}</li>`).join(''); }
-const has = (i, f, c) => P[i].hand.findIndex(x => x.f === f && (c == null || x.c === c));
+const has = (i, f, c) => S.P[i].hand.findIndex(x => x.f === f && (c == null || x.c === c));
+function push(e) { e.n = ++S.seq; S.ev.push(e); if (S.ev.length > 6) S.ev.shift(); }
 function layDown(i, quiet) {
   for (let f = 0; f < FLEURS.length; f++) {
-    if (P[i].hand.filter(x => x.f === f).length === 5) {
-      P[i].hand = P[i].hand.filter(x => x.f !== f); P[i].fams.push(f);
-      if (!quiet) log(`${i === 0 ? 'Vous posez' : P[i].name + ' pose'} la famille ${FLEURS[f].n} !`);
-      P.forEach((_, j) => memo[j].delete(f));
+    if (S.P[i].hand.filter(x => x.f === f).length === 5) {
+      S.P[i].hand = S.P[i].hand.filter(x => x.f !== f); S.P[i].fams.push(f);
+      if (!quiet) push({ k: 'lay', i, f });
+      S.memo.forEach(m => { const k = m.indexOf(f); if (k >= 0) m.splice(k, 1); });
     }
   }
 }
-const forget = i => { [...nope].forEach(x => { if (x.startsWith(i + '|')) nope.delete(x); }); };
-const totalFams = () => P.reduce((s, p) => s + p.fams.length, 0);
+const forget = i => { S.nope = S.nope.filter(x => !x.startsWith(i + '|')); };
+const totalFams = () => S.P.reduce((s, p) => s + p.fams.length, 0);
+// une demande ; renvoie vrai si le joueur rejoue
+function ask(i, j, f, c) {
+  if (!S.memo[i].includes(f)) S.memo[i].push(f);
+  const k = has(j, f, c);
+  S.newCard = {};
+  if (k >= 0) {
+    const card = S.P[j].hand.splice(k, 1)[0]; S.P[i].hand.push(card); forget(i); S.newCard[i] = card;
+    push({ k: 'ask', i, j, f, c, got: 1 }); layDown(i); return true;
+  }
+  if (!S.nope.includes(`${j}|${f}|${c}`)) S.nope.push(`${j}|${f}|${c}`);
+  if (S.deck.length) {
+    const card = S.deck.pop(); S.P[i].hand.push(card); forget(i); S.newCard[i] = card;
+    const bonne = card.f === f && card.c === c;
+    push({ k: 'ask', i, j, f, c, got: 0, drew: card, bonne: bonne ? 1 : 0 }); layDown(i); return bonne;
+  }
+  push({ k: 'ask', i, j, f, c, got: 0, empty: 1 }); return false;
+}
+function afterMove(again) {
+  if (totalFams() === FLEURS.length || S.P.every(x => !x.hand.length) && !S.deck.length) { S.over = true; push({ k: 'end' }); return show(); }
+  if (again === false) {
+    let t = S.turn;
+    for (let s = 0; s < S.P.length; s++) { t = (t + 1) % S.P.length; if (S.P[t].hand.length || S.deck.length) break; }
+    S.turn = t;
+  }
+  const p = S.P[S.turn];
+  if (!p.hand.length && S.deck.length) {
+    const card = S.deck.pop(); p.hand.push(card); S.newCard = { [S.turn]: card }; push({ k: 'emptyDraw', i: S.turn }); layDown(S.turn);
+    if (totalFams() === FLEURS.length) { S.over = true; push({ k: 'end' }); return show(); }
+  }
+  show();
+  clearTimeout(aiTimer);
+  if (!S.over && S.P[S.turn].robot) aiTimer = setTimeout(aiTurn, 1600);
+}
+function aiTurn() {
+  if (!S || S.over) return;
+  const i = S.turn, me = S.P[i];
+  if (!me.robot) return;
+  if (!me.hand.length) return afterMove(false);
+  const cnt = {}; me.hand.forEach(x => cnt[x.f] = (cnt[x.f] || 0) + 1);
+  const fams = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || Math.random() - .5);
+  let f = fams[0];
+  const others = S.P.map((_, j) => j).filter(j => j !== i && S.P[j].hand.length);
+  if (!others.length) return afterMove(false);
+  let target = others.find(j => S.memo[j].includes(f));
+  if (target == null) { const ff = fams.find(x => others.some(j => S.memo[j].includes(x))); if (ff != null && Math.random() < .6) { f = ff; target = others.find(j => S.memo[j].includes(f)); } }
+  if (target == null) target = others[Math.random() * others.length | 0];
+  const missing = COULS.filter(c => !me.hand.some(x => x.f === f && x.c === c));
+  let ok = missing.filter(c => !S.nope.includes(`${target}|${f}|${c}`));
+  if (!ok.length) {
+    const pairs = [];
+    fams.forEach(ff => COULS.filter(c => !me.hand.some(x => x.f === ff && x.c === c)).forEach(c => others.forEach(j => { if (!S.nope.includes(`${j}|${ff}|${c}`)) pairs.push([ff, c, j]); })));
+    if (pairs.length) { const pr = pairs[Math.random() * pairs.length | 0]; f = pr[0]; target = pr[2]; ok = [pr[1]]; } else ok = missing;
+  }
+  const c = ok[Math.random() * ok.length | 0];
+  afterMove(ask(i, target, f, c));
+}
+// un joueur humain demande (seul : joueur 0 ; à plusieurs : celui dont c'est le tour)
+function humanAsk(i, a) {
+  if (!S || S.over || S.turn !== i || S.P[i].robot) return;
+  const j = +a.who, f = +a.f, c = a.c;
+  if (!(j >= 0 && j < S.P.length) || j === i || !S.P[j].hand.length || !COULS.includes(c)) return;
+  if (has(i, f) < 0 || has(i, f, c) >= 0) return;
+  afterMove(ask(i, j, f, c));
+}
+// ce que voit le joueur « me »
+function viewFor(me) {
+  const pub = { P: S.P.map(p => ({ name: p.name, n: p.hand.length, fams: p.fams })), deck: S.deck.length, turn: S.turn, over: S.over,
+    ev: S.ev.map(e => (e.drew && !e.bonne ? { ...e, drew: null } : e)) };
+  return pub;
+}
+function privFor(i) { const e = S.ev[S.ev.length - 1]; return { hand: S.P[i].hand, newCard: S.newCard[i] || null, drew: e && e.i === i && e.drew ? e.drew : null, evn: e ? e.n : 0 }; }
+function show() {
+  if (NET) {
+    const priv = {}; S.P.forEach((p, i) => { if (!p.robot) priv[p.id] = { ...privFor(i), seat: i }; });
+    T.publish(viewFor(), priv);
+  } else { V = { pub: viewFor(), priv: { ...privFor(0), seat: 0 } }; render(); }
+}
 
-/* ---------- affichage ---------- */
+/* ================= l'affichage (identique pour tous) ================= */
+function nm(i, me) { return i === me ? 'Vous' : V.pub.P[i].name; }
+function fmt(e, me, mine) {
+  const P = V.pub.P, q = n => nomC(e.f, e.c);
+  if (e.k === 'start') return [P.length > 1 && V.pub.turn === me ? 'À vous de commencer : choisissez à qui demander, la famille, puis la couleur.' : `${P[V.pub.turn].name} commence.`, ''];
+  if (e.k === 'lay') return [`${e.i === me ? 'Vous posez' : P[e.i].name + ' pose'} la famille ${FLEURS[e.f].n} !`, e.i === me ? 'good' : 'ask'];
+  if (e.k === 'emptyDraw') return [e.i === me ? 'Vous n’aviez plus de cartes : vous piochez.' : `${P[e.i].name} n’a plus de cartes et pioche.`, ''];
+  if (e.k === 'end') return ['Les 8 familles sont posées : la partie est finie.', ''];
+  const i = e.i, j = e.j;
+  if (e.got) {
+    if (i === me) return [`${P[j].name} vous donne ${q()} ! Vous rejouez.`, 'good'];
+    if (j === me) return [`${P[i].name} vous demande ${q()}… Vous l’aviez : vous la lui donnez.`, 'bad'];
+    return [`${P[i].name} demande ${q()} à ${P[j].name}, qui la lui donne.`, 'ask'];
+  }
+  let t = j === me ? `${P[i].name} vous demande ${q()}. Vous ne l’avez pas : « Pioche ! »` : i === me ? `${P[j].name} n’a pas ${q()} : « Pioche ! »` : `${P[i].name} demande ${q()} à ${P[j].name} : « Pioche ! »`;
+  if (e.empty) return [t + ' La pioche est vide.', i === me ? 'bad' : 'ask'];
+  if (i === me) { const d = mine && mine.drew; t += e.bonne ? ' Bonne pioche, c’est justement elle ! Vous rejouez.' : d ? ` Vous piochez ${nomC(d.f, d.c)}.` : ''; return [t, e.bonne ? 'good' : 'bad']; }
+  if (e.bonne) t += ' Bonne pioche !';
+  return [t, 'ask'];
+}
+function logLine(e, me) {
+  const P = V.pub.P;
+  if (e.k !== 'ask') return e.k === 'start' || e.k === 'end' ? null : fmt(e, me)[0];
+  const qq = e.i === me ? `Vous demandez à ${P[e.j].name} ${nomC(e.f, e.c)}` : e.j === me ? `${P[e.i].name} vous demande ${nomC(e.f, e.c)}` : `${P[e.i].name} demande à ${P[e.j].name} ${nomC(e.f, e.c)}`;
+  return `${qq} : ${e.got ? 'donnée' : e.empty ? 'pioche vide' : 'pioche' + (e.bonne ? ' (bonne pioche !)' : '')}.`;
+}
+function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (k ? ' ' + k : ''); }
 function render() {
-  $('opps').innerHTML = P.slice(1).map((p, k) => `<div class="opp${turn === k + 1 && !over ? ' turn' : ''}"><div class="pile${p.hand.length ? '' : ' empty'}"><i></i><i></i></div><div><b>${p.name}</b><small>${p.hand.length} carte${p.hand.length > 1 ? 's' : ''} · ${p.fams.length} famille${p.fams.length > 1 ? 's' : ''}</small></div></div>`).join('');
-  const me = P[0];
-  const groups = FLEURS.map((F, f) => ({ f, cards: me.hand.filter(x => x.f === f).sort((a, b) => COULS.indexOf(a.c) - COULS.indexOf(b.c)) })).filter(g => g.cards.length);
-  $('hand').innerHTML = groups.length ? groups.map(g => `<div class="fam"><b>${FLEURS[g.f].n} <span>${g.cards.length} / 5</span></b>${g.cards.map(x => `<div class="cd${newCard && newCard.f === x.f && newCard.c === x.c ? ' new' : ''}"><img src="${src(x.f, x.c)}" alt="${nomC(x.f, x.c)}"></div>`).join('')}</div>`).join('') : '<p style="margin:0;color:var(--soft)">Vous n’avez plus de cartes en main.</p>';
-  $('mine').innerHTML = me.fams.length ? me.fams.map(f => `<span><img src="${src(f, 'rouge')}" alt="">${FLEURS[f].n}</span>`).join('') : '<span style="background:none;color:var(--soft);font-weight:600">Aucune pour l’instant</span>';
-  $('info').textContent = `Pioche : ${deck.length} carte${deck.length > 1 ? 's' : ''}`;
-  // zone de demande
-  const myTurn = turn === 0 && !over && !busy;
-  $('askBox').classList.toggle('hidden', !myTurn || !me.hand.length);
-  if (myTurn && me.hand.length) {
-    const others = P.map((_, i) => i).filter(i => i && P[i].hand.length);
+  if (!V) return;
+  const { pub, priv } = V, me = priv.seat, P = pub.P;
+  // le message principal : le dernier événement qui parle
+  const last = [...pub.ev].reverse().find(e => e.k !== 'lay' && e.k !== 'emptyDraw') || pub.ev[pub.ev.length - 1];
+  let [t, k] = last ? fmt(last, me, priv) : ['', ''];
+  const lay = pub.ev.filter(e => e.k === 'lay' && last && e.n > last.n).map(e => fmt(e, me)[0]);
+  if (lay.length) t += ' ' + lay.join(' ');
+  if (!pub.over && pub.turn === me && last && last.k !== 'start' && !(last.k === 'ask' && last.i === me && (last.got || last.bonne))) t = 'À vous ! ' + t;
+  else if (!pub.over && pub.turn !== me && NET && !(last && last.k === 'ask' && last.i === pub.turn)) t += ` C’est à ${P[pub.turn].name} de jouer.`;
+  say(t, k);
+  $('log').innerHTML = pub.ev.slice(0, -1).reverse().map(e => logLine(e, me)).filter(Boolean).slice(0, 3).map(x => `<li>· ${x}</li>`).join('');
+  $('opps').innerHTML = P.map((p, i) => i === me ? '' : `<div class="opp${pub.turn === i && !pub.over ? ' turn' : ''}"><div class="pile${p.n ? '' : ' empty'}"><i></i><i></i></div><div><b>${p.name}</b><small>${p.n} carte${p.n > 1 ? 's' : ''} · ${p.fams.length} famille${p.fams.length > 1 ? 's' : ''}</small></div></div>`).join('');
+  const hand = priv.hand, nc = priv.newCard;
+  const groups = FLEURS.map((F, f) => ({ f, cards: hand.filter(x => x.f === f).sort((a, b) => COULS.indexOf(a.c) - COULS.indexOf(b.c)) })).filter(g => g.cards.length);
+  $('hand').innerHTML = groups.length ? groups.map(g => `<div class="fam"><b>${FLEURS[g.f].n} <span>${g.cards.length} / 5</span></b>${g.cards.map(x => `<div class="cd${nc && nc.f === x.f && nc.c === x.c ? ' new' : ''}"><img src="${src(x.f, x.c)}" alt="${nomC(x.f, x.c)}"></div>`).join('')}</div>`).join('') : '<p style="margin:0;color:var(--soft)">Vous n’avez plus de cartes en main.</p>';
+  $('mine').innerHTML = P[me].fams.length ? P[me].fams.map(f => `<span><img src="${src(f, 'rouge')}" alt="">${FLEURS[f].n}</span>`).join('') : '<span style="background:none;color:var(--soft);font-weight:600">Aucune pour l’instant</span>';
+  $('info').textContent = `Pioche : ${pub.deck} carte${pub.deck > 1 ? 's' : ''}`;
+  const myTurn = pub.turn === me && !pub.over;
+  $('askBox').classList.toggle('hidden', !myTurn || !hand.length);
+  if (myTurn && hand.length) {
+    const others = P.map((_, i) => i).filter(i => i !== me && P[i].n);
     if (sel.who != null && !others.includes(sel.who)) sel.who = null;
     if (sel.who == null && others.length === 1) sel.who = others[0];
     $('who').innerHTML = others.map(i => `<button class="chip" type="button" data-w="${i}" aria-pressed="${sel.who === i}">${P[i].name}</button>`).join('');
-    const myF = [...new Set(me.hand.map(x => x.f))].sort((a, b) => a - b);
+    const myF = [...new Set(hand.map(x => x.f))].sort((a, b) => a - b);
     if (!myF.includes(sel.f)) { sel.f = null; sel.c = null; }
-    $('fams').innerHTML = myF.map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${sel.f === f}"><img src="${src(f, me.hand.find(x => x.f === f).c)}" alt="">${FLEURS[f].n}</button>`).join('');
+    $('fams').innerHTML = myF.map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${sel.f === f}"><img src="${src(f, hand.find(x => x.f === f).c)}" alt="">${FLEURS[f].n}</button>`).join('');
     if (sel.f == null) $('cols').innerHTML = '<span style="color:var(--soft);font-size:15px">Choisissez d’abord une famille.</span>';
     else {
-      const owned = me.hand.filter(x => x.f === sel.f).map(x => x.c);
+      const owned = hand.filter(x => x.f === sel.f).map(x => x.c);
       if (owned.includes(sel.c)) sel.c = null;
       $('cols').innerHTML = COULS.map(c => `<button class="chip" type="button" data-c="${c}" aria-pressed="${sel.c === c}" ${owned.includes(c) ? 'disabled title="Vous l’avez déjà"' : ''}><i style="width:18px;height:18px;border-radius:50%;background:${SW[c]};display:inline-block"></i>${cap(col(sel.f, c))}</button>`).join('');
     }
-    $('askBtn').disabled = sel.who == null || sel.f == null || sel.c == null;
-    $('askBtn').textContent = sel.who != null && sel.f != null && sel.c != null ? `${P[sel.who].name}, dans la famille ${FLEURS[sel.f].n}, je voudrais ${FLEURS[sel.f].f ? 'la' : 'le'} ${col(sel.f, sel.c)} !` : 'Demander';
+    const ready = sel.who != null && sel.f != null && sel.c != null;
+    $('askBtn').disabled = !ready;
+    $('askBtn').textContent = ready ? `${P[sel.who].name}, dans la famille ${FLEURS[sel.f].n}, je voudrais ${FLEURS[sel.f].f ? 'la' : 'le'} ${col(sel.f, sel.c)} !` : 'Demander';
   }
+  // fin de partie
+  if (pub.over) {
+    const rank = P.map((_, i) => i).sort((a, b) => P[b].fams.length - P[a].fams.length);
+    const top = P[rank[0]].fams.length, firsts = rank.filter(i => P[i].fams.length === top);
+    $('endTab').innerHTML = rank.map(i => `<tr><td>${i === me ? P[i].name + (NET ? ' (vous)' : '') : P[i].name}</td><td>${P[i].fams.length} famille${P[i].fams.length > 1 ? 's' : ''}</td></tr>`).join('');
+    if (firsts.length > 1) { $('endImg').src = firsts.includes(me) ? 'mascotte/eureka.png' : 'mascotte/puzzle.png'; $('endT').textContent = 'Égalité !'; }
+    else if (firsts[0] === me) { $('endImg').src = 'mascotte/eureka.png'; $('endT').textContent = 'Bravo, vous avez gagné !'; if (!V.won) { V.won = 1; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} } }
+    else { $('endImg').src = 'mascotte/puzzle.png'; $('endT').textContent = `${P[firsts[0]].name} gagne !`; }
+    const canAgain = !NET || T.host;
+    $('again2').classList.toggle('hidden', !canAgain); $('again2').textContent = NET ? 'Revanche, même table' : 'Rejouer';
+    $('endWait').classList.toggle('hidden', canAgain);
+    if ($('end').classList.contains('hidden')) { $('end').classList.remove('hidden'); $('end').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  } else $('end').classList.add('hidden');
 }
 $('who').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { sel.who = +b.dataset.w; render(); } };
 $('fams').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { sel.f = +b.dataset.f; sel.c = null; render(); } };
 $('cols').onclick = e => { const b = e.target.closest('[data-c]'); if (b && !b.disabled) { sel.c = b.dataset.c; render(); } };
-
-/* ---------- une demande ---------- */
-// renvoie vrai si le joueur rejoue
-function ask(i, j, f, c) {
-  memo[i].add(f);
-  const k = has(j, f, c), q = i === 0 ? `Vous demandez à ${P[j].name} ${nomC(f, c)}` : j === 0 ? `${P[i].name} vous demande ${nomC(f, c)}` : `${P[i].name} demande à ${P[j].name} ${nomC(f, c)}`;
-  if (k >= 0) {
-    const card = P[j].hand.splice(k, 1)[0]; P[i].hand.push(card); forget(i);
-    if (i === 0) { newCard = card; say(`${P[j].name} vous donne ${nomC(f, c)} ! Vous rejouez.`, 'good'); }
-    else if (j === 0) say(`${P[i].name} vous demande ${nomC(f, c)}… Vous l’aviez : vous la lui donnez.`, 'bad');
-    else say(`${P[i].name} demande ${nomC(f, c)} à ${P[j].name}, qui la lui donne.`, 'ask');
-    log(`${q} : donnée.`);
-    layDown(i); return true;
-  }
-  let msgP = j === 0 ? `${P[i].name} vous demande ${nomC(f, c)}. Vous ne l’avez pas : « Pioche ! »` : i === 0 ? `${P[j].name} n’a pas ${nomC(f, c)} : « Pioche ! »` : `${P[i].name} demande ${nomC(f, c)} à ${P[j].name} : « Pioche ! »`;
-  nope.add(`${j}|${f}|${c}`);
-  if (deck.length) {
-    const card = deck.pop(); P[i].hand.push(card); forget(i);
-    const bonne = card.f === f && card.c === c;
-    if (i === 0) { newCard = card; msgP += bonne ? ' Bonne pioche, c’est justement elle ! Vous rejouez.' : ` Vous piochez ${nomC(card.f, card.c)}.`; }
-    else if (bonne) msgP += ' Bonne pioche !';
-    log(`${q} : pioche${bonne ? ' (bonne pioche !)' : ''}.`);
-    say(msgP, i === 0 ? (bonne ? 'good' : 'bad') : 'ask');
-    layDown(i); return bonne;
-  }
-  log(`${q} : pioche vide.`); say(msgP + ' La pioche est vide.', i === 0 ? 'bad' : 'ask');
-  return false;
-}
 $('askBtn').onclick = () => {
-  if (turn !== 0 || busy || over || sel.who == null || sel.f == null || sel.c == null) return;
-  newCard = null;
-  const again = ask(0, sel.who, sel.f, sel.c);
-  sel.c = null;
-  next(again);
+  if (!V || sel.who == null || sel.f == null || sel.c == null) return;
+  const a = { who: sel.who, f: sel.f, c: sel.c }; sel.c = null;
+  if (NET) { $('askBtn').disabled = true; $('askBtn').textContent = 'Demande envoyée…'; T.act(a); }
+  else humanAsk(0, a);
 };
-function next(again) {
-  render();
-  if (totalFams() === FLEURS.length) return finish();
-  if (!again) {
-    // joueur suivant qui a encore des cartes (ou qui peut piocher)
-    let t = turn;
-    for (let s = 0; s < P.length; s++) { t = (t + 1) % P.length; if (P[t].hand.length || deck.length) break; }
-    turn = t;
-  }
-  const p = P[turn];
-  if (!p.hand.length) {
-    if (!deck.length) { if (P.every(x => !x.hand.length)) return finish(); turn = (turn + 1) % P.length; return next(true); }
-    const card = deck.pop(); p.hand.push(card); log(`${turn === 0 ? 'Vous n’aviez plus de cartes : vous piochez' : p.name + ' n’a plus de cartes et pioche'}.`);
-    if (turn === 0) newCard = card;
-    layDown(turn);
-  }
-  render();
-  if (turn !== 0) { busy = true; render(); setTimeout(aiTurn, 1500); }
-  else if (!again) say((P[0].hand.length ? 'À vous ! ' : '') + ($('msg').textContent || ''), $('msg').className.replace('msg', '').trim());
+
+/* ================= seul contre Monsieur Méninge ================= */
+function soloGame() {
+  NET = false; clearTimeout(aiTimer);
+  document.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.opp === nOpp));
+  newGame([{ name: 'Vous', id: 'moi' }, ...ROBOTS.slice(0, nOpp).map((n, k) => ({ name: n, id: 'robot' + k, robot: true }))]);
 }
-function aiTurn() {
-  busy = false;
-  if (over) return;
-  const i = turn, me = P[i];
-  if (!me.hand.length) return next(false);
-  // famille où il a le plus de cartes
-  const cnt = {}; me.hand.forEach(x => cnt[x.f] = (cnt[x.f] || 0) + 1);
-  const fams = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || Math.random() - .5);
-  let f = fams[0];
-  const others = P.map((_, j) => j).filter(j => j !== i && P[j].hand.length);
-  if (!others.length) return next(false);
-  // la mémoire : un joueur qui a demandé cette famille en a forcément
-  let target = others.find(j => memo[j].has(f));
-  if (target == null) { const ff = fams.find(x => others.some(j => memo[j].has(x))); if (ff != null && Math.random() < .6) { f = ff; target = others.find(j => memo[j].has(f)); } }
-  if (target == null) target = others[Math.random() * others.length | 0];
-  let missing = COULS.filter(c => !me.hand.some(x => x.f === f && x.c === c));
-  // ne pas redemander une carte à quelqu’un qui a déjà dit « Pioche ! » pour elle
-  let ok = missing.filter(c => !nope.has(`${target}|${f}|${c}`));
-  if (!ok.length) {
-    const pairs = [];
-    fams.forEach(ff => COULS.filter(c => !me.hand.some(x => x.f === ff && x.c === c)).forEach(c => others.forEach(j => { if (!nope.has(`${j}|${ff}|${c}`)) pairs.push([ff, c, j]); })));
-    if (pairs.length) { const pr = pairs[Math.random() * pairs.length | 0]; f = pr[0]; target = pr[2]; ok = [pr[1]]; } else ok = missing;
-  }
-  const c = ok[Math.random() * ok.length | 0];
-  const again = ask(i, target, f, c);
-  next(again);
+document.querySelectorAll('[data-opp]').forEach(b => b.onclick = () => { nOpp = +b.dataset.opp; try { localStorage.setItem('mm-familles-adv', nOpp); } catch (e) {} soloGame(); });
+$('again').onclick = soloGame;
+$('again2').onclick = () => { if (NET) { if (T.host) netStart(T.players); } else soloGame(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+/* ================= à plusieurs téléphones ================= */
+function netStart(players) {
+  NET = true; clearTimeout(aiTimer);
+  newGame(players.map(p => ({ name: p.n, id: p.id, robot: !!p.robot })));
 }
-function finish() {
-  over = true; busy = false; render();
-  const rank = P.map((p, i) => i).sort((a, b) => P[b].fams.length - P[a].fams.length);
-  const top = P[rank[0]].fams.length, firsts = rank.filter(i => P[i].fams.length === top);
-  $('endTab').innerHTML = rank.map(i => `<tr><td>${P[i].name}</td><td>${P[i].fams.length} famille${P[i].fams.length > 1 ? 's' : ''}</td></tr>`).join('');
-  if (firsts.length > 1) { $('endImg').src = firsts.includes(0) ? 'mascotte/eureka.png' : 'mascotte/puzzle.png'; $('endT').textContent = 'Égalité !'; }
-  else if (firsts[0] === 0) { $('endImg').src = 'mascotte/eureka.png'; $('endT').textContent = 'Bravo, vous avez gagné !'; try { parent !== window && parent.postMessage({ mm: 'win' }, '*'); } catch (e) {} }
-  else { $('endImg').src = 'mascotte/puzzle.png'; $('endT').textContent = `${P[firsts[0]].name} gagne !`; }
-  say('Les 8 familles sont posées : la partie est finie.');
-  $('end').classList.remove('hidden'); $('end').scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-document.querySelectorAll('[data-opp]').forEach(b => b.onclick = () => { nOpp = +b.dataset.opp; try { localStorage.setItem('mm-familles-adv', nOpp); } catch (e) {} newGame(); });
-$('again').onclick = newGame; $('again2').onclick = () => { newGame(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+T = MMTable.mount({
+  jeu: 'familles', box: $('netBox'), min: 2, max: 4, robots: ROBOTS,
+  onMode(on) {
+    NET = on; $('soloBar').classList.toggle('hidden', on); clearTimeout(aiTimer);
+    if (on) { V = null; S = null; ['opps', 'log', 'hand', 'mine'].forEach(id => $(id).innerHTML = ''); $('askBox').classList.add('hidden'); $('end').classList.add('hidden'); say('Préparez la table : le meneur lance la partie quand tout le monde est là.'); $('gameArea').classList.add('hidden'); }
+    else { $('gameArea').classList.remove('hidden'); soloGame(); }
+  },
+  onStart: netStart,
+  onAction(id, a) { if (!S) return; const i = S.P.findIndex(p => p.id === id); if (i >= 0) humanAsk(i, a); },
+  onView(pub, priv) {
+    if (!priv) return;
+    $('gameArea').classList.remove('hidden');
+    if (V && pub.turn !== V.pub.turn) sel = { who: null, f: null, c: null };
+    V = { pub, priv, won: pub.over && V ? V.won : 0 };
+    render();
+  },
+  exportState: () => S,
+  importState(st) { delete st.__g; S = st; NET = true; afterMove(); }
+});
 FLEURS.forEach((_, f) => COULS.forEach(c => { const im = new Image(); im.src = src(f, c); }));
-newGame();
+if (!T.active) soloGame();
 })();
 </script>
 <script src="retour-accueil.js"></script>
