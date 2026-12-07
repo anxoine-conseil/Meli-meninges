@@ -185,6 +185,8 @@ button:focus-visible{outline:3px solid #ffd85e;outline-offset:2px}
   .trick .slot.s1{transform:translate(52%,-50%) rotate(5deg)}
   .trick .slot.s3{transform:translate(-152%,-50%) rotate(-5deg)}
 }
+.netsec{max-width:640px;margin:16px auto 8px;background:#fffaf0;color:#2b1d0e;border-radius:16px;padding:14px 16px}
+.netsec a{color:#183b5e}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="d3fcb17e-2f90-43fc-babc-f3997557076d" data-domains="meli-meninges.fr,www.meli-meninges.fr"></script>
 </head>
@@ -210,9 +212,11 @@ button:focus-visible{outline:3px solid #ffd85e;outline-offset:2px}
     <div class="you" id="seat0"></div>
     <div class="hand" id="hand" aria-label="Vos cartes"></div>
   </section>
+  <section class="netsec" id="netBox" aria-label="Jouer chacun sur son téléphone"></section>
 </main>
 
 <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<script src="table-relais.js"></script>
 <script src="belote-jeu.js"></script>
 </body>
 </html>

@@ -112,6 +112,7 @@
         ${T.host ? `<div class="mmt-qr">${qrSVG(url(N.code))}</div><p class="mmt-note">Les autres visent ce QR code avec l’appareil photo de leur téléphone, ou ouvrent ce jeu sur meli-meninges.fr, touchent « Rejoindre avec un code » et tapent <b>${esc(N.code)}</b>.</p>
           <label class="mmt-note" for="mmtMe">Votre prénom</label><input id="mmtMe" maxlength="20" value="${esc(N.name)}">` : ''}
         <h3>Joueurs (${total} / ${G.max})</h3><ul>${list.map(x => `<li>${x.robot ? '🤖 ' : ''}${esc(x.n)}${x.id === T.me ? ' (vous)' : ''}</li>`).join('')}</ul>
+        ${G.note ? `<p class="mmt-note">${esc(G.note)}</p>` : ''}
         ${T.host && (G.robots || []).length ? `<p class="mmt-note">Pas assez de monde ? Ajoutez des joueurs menés par le téléphone :</p>
           <div class="mmt-row"><button type="button" data-mmt="r-" ${N.robots ? '' : 'disabled'}>− Retirer</button><button type="button" data-mmt="r+" ${N.robots < maxR ? '' : 'disabled'}>+ ${esc(nextRobot() || 'Ajouter')}</button></div>` : ''}
         ${T.host ? `<button class="mmt-go" type="button" data-mmt="start" ${total >= G.min ? '' : 'disabled'}>${total >= G.min ? 'Commencer la partie' : `Il faut au moins ${G.min} joueurs…`}</button>`
@@ -135,7 +136,7 @@
       T.host = true; T.me = r.uid;
       N = { code, db: r.db, unsub: [], joined: (resume && resume.joined) || {}, robots: (resume && resume.robots) || 0, started: false, last: (resume && resume.last) || {}, name: (resume && resume.name) || myName() || 'Hôte', seq: 0 };
       setActive(true);
-      try { history.replaceState(null, '', location.pathname + '?table=' + code); } catch (e) {}
+      try { window.history.replaceState(null, '', location.pathname + '?table=' + code); } catch (e) {}
       N.unsub.push(N.db.collection(p('joueurs')).onSnapshot(s => {
         let ch = false;
         s.docs.forEach(d => { const v = d.data(); if (!v || !v.n || d.id === T.me) return; const n = String(v.n).slice(0, 20);
@@ -178,7 +179,7 @@
       T.host = false; T.me = r.uid;
       N = { code, db: r.db, unsub: [], name, seq: Date.now() % 1e9, pub: null, priv: null, game: 0 };
       setActive(true); save();
-      try { history.replaceState(null, '', location.pathname + '?table=' + code); } catch (e) {}
+      try { window.history.replaceState(null, '', location.pathname + '?table=' + code); } catch (e) {}
       await N.db.doc(p('joueurs/' + T.me)).set({ n: name, t: Date.now() }).catch(() => {});
       let got = false;
       setTimeout(() => { if (N && !got && N.code === code) box.innerHTML = `<div class="mmt">${bar()}<h3>Table introuvable</h3><p>Personne n’a encore créé la table ${esc(code)}. Vérifiez le code, ou attendez que l’autre téléphone l’ouvre.</p><button type="button" data-mmt="leave">Changer de code</button></div>`; }, 9000);
@@ -208,7 +209,7 @@
       if (N) N.unsub.forEach(f => { try { f(); } catch (e) {} });
       N = null; T.host = false; T.me = null; T.players = [];
       try { localStorage.removeItem(KEY); } catch (e) {}
-      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      try { window.history.replaceState(null, '', location.pathname); } catch (e) {}
       setActive(false); home();
     }
 
