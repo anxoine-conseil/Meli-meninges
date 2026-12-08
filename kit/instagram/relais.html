@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Relais images</title></head><body>
 <script>
 // Transmet les visuels Instagram de ce dossier à Meta Business Suite (ouvert dans un cadre).
-var OK=/^https:\/\/business\.facebook\.com$/;
+var OK=/^https:\/\/(business\.facebook\.com|www\.instagram\.com)$/;
 addEventListener('message',function(e){
   if(!OK.test(e.origin)||!e.data||typeof e.data.get!=='string'||!/^(instagram-[a-z]+\.jpg|jl-[a-z0-9-]+\.(jpg|mp4))$/.test(e.data.get))return;
   fetch(e.data.get).then(function(r){return r.arrayBuffer()}).then(function(b){e.source.postMessage({name:e.data.get,buf:b},e.origin,[b])});
